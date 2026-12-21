@@ -1288,7 +1288,40 @@
       <a class="card link mehr" href="#ausruestung"><span>🎒</span><div><b>Ausrüstung</b><p class="small muted">Angel-Sets nach Methode und Packliste</p></div></a>
       <a class="card link mehr" href="#quiz"><span>📝</span><div><b>Prüfungstraining</b><p class="small muted">Quiz zu Schonzeiten, Schonmaßen und Arten</p></div></a>
       <a class="card link mehr" href="#start"><span>📚</span><div><b>Grundwissen Bayern</b><p class="small muted">Fischereischein, Erlaubnisschein, waidgerechtes Töten – auf der Startseite</p></div></a>
-    </div>`;
+    </div>
+    <section class="card">
+      <h3>🌓 Darstellung</h3>
+      <div class="seg" role="radiogroup" aria-label="Darstellung">
+        ${[['auto', 'Automatisch'], ['hell', '☀️ Hell'], ['dunkel', '🌙 Dunkel']].map(([w, t]) => `<a href="#mehr" role="radio" aria-checked="${designWahl() === w}" data-design="${w}" class="${designWahl() === w ? 'on' : ''}">${t}</a>`).join('')}
+      </div>
+      <p class="small muted">„Automatisch“ folgt der Einstellung deines Handys. Im Dunkelmodus wird auch die Karte abgedunkelt – angenehmer beim Nachtangeln.</p>
+    </section>`;
+  views.mehr.after = () => {
+    document.querySelectorAll('[data-design]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); designSetzen(a.dataset.design); render(); }));
+  };
+
+  /* ---------- Darstellung (Hell / Dunkel / Automatisch) ---------- */
+  const dunkelAbfrage = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const designWahl = () => store.get('design', 'auto');
+  function designAnwenden() {
+    const w = designWahl();
+    const dunkel = w === 'dunkel' || (w === 'auto' && !!(dunkelAbfrage && dunkelAbfrage.matches));
+    document.documentElement.dataset.theme = dunkel ? 'dunkel' : 'hell';
+    const meta = document.querySelector('meta[name=theme-color]');
+    if (meta) meta.content = dunkel ? '#0a241b' : '#123b2e';
+    const b = document.getElementById('theme-btn');
+    if (b) { b.textContent = dunkel ? '☀️' : '🌙'; b.title = dunkel ? 'Hell schalten' : 'Dunkel schalten'; }
+  }
+  function designSetzen(w) { store.set('design', w); designAnwenden(); }
+  if (dunkelAbfrage) {
+    const neu = () => { if (designWahl() === 'auto') designAnwenden(); };
+    dunkelAbfrage.addEventListener ? dunkelAbfrage.addEventListener('change', neu) : dunkelAbfrage.addListener(neu);
+  }
+  document.getElementById('theme-btn').addEventListener('click', () => {
+    designSetzen(document.documentElement.dataset.theme === 'dunkel' ? 'hell' : 'dunkel');
+    if ((location.hash.slice(1) || 'start').split('/')[0] === 'mehr') render();
+  });
+  designAnwenden();
 
   /* ---------- Router ---------- */
   const TITEL = { start: "Angel Bro's", schonzeiten: 'Schonzeiten Bayern', fische: 'Fischlexikon', knoten: 'Angelknoten', ausruestung: 'Ausrüstung', karte: 'Gewässerkarte', quiz: 'Prüfungstraining', beissindex: 'Beißindex', fangbuch: 'Fangbuch', mehr: 'Mehr', wetter: 'Wetter am Gewässer' };

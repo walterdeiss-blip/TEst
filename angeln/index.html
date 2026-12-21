@@ -14,6 +14,15 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <script>
+    /* Dunkelmodus vor dem ersten Zeichnen setzen, damit nichts aufblitzt */
+    (function () {
+      var w = 'auto';
+      try { w = JSON.parse(localStorage.getItem('angeln.design')) || 'auto'; } catch (e) {}
+      var dunkel = w === 'dunkel' || (w === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dunkel ? 'dunkel' : 'hell';
+    })();
+  </script>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -39,6 +48,7 @@
     <button class="back" id="back" aria-label="Zurück" hidden><svg><use href="#i-back"/></svg></button>
     <h1 id="title">Angel Bro's</h1>
     <button class="install" id="install" hidden>📲 Installieren</button>
+    <button class="theme-btn" id="theme-btn" aria-label="Dunkelmodus umschalten" title="Hell/Dunkel">🌙</button>
   </header>
 
   <main id="view" tabindex="-1"></main>
