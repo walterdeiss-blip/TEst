@@ -1,4 +1,4 @@
-/* Angeln Bayern – Oberfläche */
+/* Angel Bro's – Oberfläche */
 'use strict';
 
 (() => {
@@ -56,6 +56,87 @@
     const jetzt = heute().getMonth();
     return `<div class="months" aria-label="Schonzeit nach Monaten">${m.map((v, i) =>
       `<span class="m s${v}${i === jetzt ? ' now' : ''}" title="${L_.MONATE[i]}">${L_.MONATE[i][0]}</span>`).join('')}</div>`;
+  }
+
+
+  /* ---------- Echte Fotos (Wikipedia / Wikimedia Commons) ---------- */
+  // Wikipedia-Titel je Art; zuerst der lateinische Name (leitet auf den Artikel um), dann der deutsche.
+  const WIKI = {
+    hecht: ['Esox lucius', 'Hecht'], zander: ['Sander lucioperca', 'Zander'], barsch: ['Perca fluviatilis', 'Flussbarsch'],
+    wels: ['Silurus glanis', 'Wels (Fisch)'], rapfen: ['Leuciscus aspius', 'Rapfen'], huchen: ['Hucho hucho', 'Huchen'],
+    bachforelle: ['Bachforelle', 'Salmo trutta fario'], regenbogenforelle: ['Oncorhynchus mykiss', 'Regenbogenforelle'],
+    seeforelle: ['Seeforelle', 'Salmo trutta lacustris'], bachsaibling: ['Salvelinus fontinalis', 'Bachsaibling'],
+    seesaibling: ['Seesaibling', 'Salvelinus umbla'], aesche: ['Thymallus thymallus', 'Äsche'], renke: ['Coregonus', 'Renke'],
+    aal: ['Anguilla anguilla', 'Europäischer Aal'], rutte: ['Lota lota', 'Quappe'], karpfen: ['Cyprinus carpio', 'Karpfen'],
+    schleie: ['Tinca tinca', 'Schleie'], brachse: ['Abramis brama', 'Brachse'], rotauge: ['Rutilus rutilus', 'Rotauge'],
+    rotfeder: ['Scardinius erythrophthalmus', 'Rotfeder'], doebel: ['Squalius cephalus', 'Döbel'], barbe: ['Barbus barbus', 'Barbe (Fisch)'],
+    nase: ['Chondrostoma nasus', 'Nase (Fisch)'],
+  };
+  const bilder = store.get('bilder', {});
+  const bildAnfragen = {};
+  const groesser = (url, px) => url.replace(/\/(\d+)px-([^/]+)$/, (m, w, rest) => (+w < px ? `/${px}px-${rest}` : m));
+
+  function ladeBild(id) {
+    if (bilder[id] !== undefined) return Promise.resolve(bilder[id]);
+    if (bildAnfragen[id]) return bildAnfragen[id];
+    const titel = WIKI[id] || [];
+    bildAnfragen[id] = (async () => {
+      for (const t of titel) {
+        try {
+          const res = await fetch('https://de.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t.replace(/ /g, '_')));
+          if (!res.ok) continue;
+          const j = await res.json();
+          if (j.type === 'disambiguation' || !j.thumbnail || !j.originalimage) continue;
+          const datei = decodeURIComponent(j.originalimage.source.split('/').pop());
+          const b = { thumb: j.thumbnail.source, datei, seite: j.content_urls && j.content_urls.desktop ? j.content_urls.desktop.page : null };
+          bilder[id] = b;
+          store.set('bilder', bilder);
+          return b;
+        } catch { return null; } // offline – später erneut versuchen
+      }
+      bilder[id] = null; // kein Bild vorhanden
+      store.set('bilder', bilder);
+      return null;
+    })();
+    bildAnfragen[id].finally(() => { delete bildAnfragen[id]; });
+    return bildAnfragen[id];
+  }
+
+  /** Foto-Rahmen mit SVG als Platzhalter; das Foto wird nach dem Rendern eingesetzt. */
+  function fischBild(f, art) {
+    const px = { sm: 160, tile: 400, big: 960 }[art];
+    const b = bilder[f.id];
+    const img = b ? `<img src="${esc(groesser(b.thumb, px))}" data-fallback="${esc(b.thumb)}" alt="${esc(f.name)}" loading="lazy" decoding="async">` : '';
+    return `<div class="foto ${art}${b ? ' hat' : ''}" data-fisch="${f.id}" data-px="${px}">${img}${fischSvg(f, 'fishpic')}</div>`;
+  }
+
+  function fotosEinsetzen(root = $view) {
+    root.querySelectorAll('.foto[data-fisch]').forEach(el => {
+      const verdrahte = img => {
+        img.addEventListener('error', () => {
+          if (img.dataset.fallback && img.src !== img.dataset.fallback) { img.src = img.dataset.fallback; img.dataset.fallback = ''; return; }
+          img.remove(); el.classList.remove('hat');
+        });
+      };
+      const vorhanden = el.querySelector('img');
+      if (vorhanden) return verdrahte(vorhanden);
+      ladeBild(el.dataset.fisch).then(b => {
+        if (!b || !el.isConnected || el.querySelector('img')) return;
+        const img = new Image();
+        img.alt = ''; img.decoding = 'async';
+        img.dataset.fallback = b.thumb;
+        img.src = groesser(b.thumb, +el.dataset.px);
+        verdrahte(img);
+        img.addEventListener('load', () => el.classList.add('hat'), { once: true });
+        el.prepend(img);
+      });
+    });
+  }
+
+  function bildNachweis(f) {
+    const b = bilder[f.id];
+    if (!b) return '';
+    return `<p class="credit">Foto: ${extLink('https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(b.datei.replace(/ /g, '_')), 'Wikimedia Commons – Urheber & Lizenz', 'small')}${b.seite ? ' · ' + extLink(b.seite, 'Wikipedia-Artikel', 'small') : ''}</p>`;
   }
 
   const pruefHinweis = f => f.pruefen ? '<span class="warn" title="Quellen uneinheitlich – amtlich prüfen">⚠︎</span>' : '';
@@ -138,7 +219,7 @@
       <div class="sz-list">
         ${liste.map(f => `
           <a class="sz" href="#fische/${f.id}">
-            ${fischSvg(f, 'fishpic sm')}
+            ${fischBild(f, 'sm')}
             <div class="sz-main">
               <div class="sz-head"><b>${esc(f.name)}</b>${pruefHinweis(f)} ${statusBadge(f, d)}</div>
               <div class="sz-facts"><span>📅 ${L_.schonzeitText(f)}</span><span>📏 ${L_.massText(f)}</span></div>
@@ -162,10 +243,11 @@
       ${gruppen.map(g => `<h3 class="group">${titel[g]}</h3>
         <div class="grid">${FISCHE.filter(f => f.gruppe === g).map(f => `
           <a class="tile" href="#fische/${f.id}" data-name="${esc((f.name + ' ' + f.latein).toLowerCase())}">
-            ${fischSvg(f)}<b>${esc(f.name)}</b><small>${statusBadge(f)}</small>
+            ${fischBild(f, 'tile')}<b>${esc(f.name)}</b><small>${statusBadge(f)}</small>
           </a>`).join('')}</div>`).join('')}`;
   };
-  views.fische.after = () => {
+  views.fische.after = (id) => {
+    if (id && fischById[id] && !bilder[id]) ladeBild(id).then(() => { const c = document.getElementById('credit'); if (c) c.innerHTML = bildNachweis(fischById[id]); });
     const s = document.getElementById('fsuche');
     if (!s) return;
     s.addEventListener('input', () => {
@@ -182,8 +264,9 @@
     const sets = SETS.filter(s => s.zielfische.includes(f.id));
     const gewaesser = GEWAESSER.filter(g => g.fische.includes(f.id));
     return `
-      <section class="detail-hero">${fischSvg(f, 'fishpic big')}
+      <section class="detail-hero">${fischBild(f, 'big')}
         <h2>${esc(f.name)}</h2><p class="latin">${esc(f.latein)} · ${esc(f.gruppe)}</p>
+        <div id="credit">${bildNachweis(f)}</div>
       </section>
       <section class="card facts">
         <div><span>Schonzeit</span><b>${L_.schonzeitText(f)}</b></div>
@@ -227,7 +310,9 @@
       const gelernt = store.get('knotenGelernt', []);
       return `
         <section class="card">
+          <div class="knotbild big">${KNOTEN_BILD(k.id, 'knotpic')}</div>
           <h2>${esc(k.name)}</h2>
+          <p class="small muted">${esc(KNOTEN_KATEGORIE[k.id] || '')}</p>
           <p><b>Wofür:</b> ${esc(k.zweck)}</p>
           <div class="facts3"><div><span>Schwierigkeit</span><b>${'●'.repeat(k.schwierigkeit)}${'○'.repeat(3 - k.schwierigkeit)}</b></div>
           <div><span>Tragkraft</span><b>${esc(k.tragkraft)}</b></div></div>
@@ -247,12 +332,14 @@
     return `
       <p class="center small muted">${gelernt.length} von ${KNOTEN.length} Knoten gelernt</p>
       <div class="progress"><i style="width:${Math.round(gelernt.length / KNOTEN.length * 100)}%"></i></div>
-      <div class="cards">${KNOTEN.map(k => `
-        <a class="card link" href="#knoten/${k.id}">
-          <div class="sz-head"><b>${esc(k.name)}</b>${gelernt.includes(k.id) ? '<span class="badge gruen">✓</span>' : ''}</div>
-          <p class="small">${esc(k.zweck)}</p>
-          <p class="small muted">Schwierigkeit ${'●'.repeat(k.schwierigkeit)}${'○'.repeat(3 - k.schwierigkeit)} · Tragkraft ${esc(k.tragkraft)}</p>
-        </a>`).join('')}</div>`;
+      ${[...new Set(KNOTEN.map(k => KNOTEN_KATEGORIE[k.id] || 'Sonstiges'))].map(kat => `
+        <h3 class="group">${esc(kat)}</h3>
+        <div class="grid knotgrid">${KNOTEN.filter(k => (KNOTEN_KATEGORIE[k.id] || 'Sonstiges') === kat).map(k => `
+          <a class="tile knot" href="#knoten/${k.id}">
+            <div class="knotbild">${KNOTEN_BILD(k.id, 'knotpic')}</div>
+            <b>${esc(k.name)}</b>
+            <small class="muted">${'●'.repeat(k.schwierigkeit)}${'○'.repeat(3 - k.schwierigkeit)}${gelernt.includes(k.id) ? ' <span class="badge gruen">✓</span>' : ''}</small>
+          </a>`).join('')}</div>`).join('')}`;
   };
   views.knoten.after = (id) => {
     const b = document.getElementById('gelernt');
@@ -498,7 +585,7 @@
   };
 
   /* ---------- Router ---------- */
-  const TITEL = { start: 'Angeln Bayern', schonzeiten: 'Schonzeiten Bayern', fische: 'Fischlexikon', knoten: 'Angelknoten', ausruestung: 'Ausrüstung', karte: 'Gewässerkarte', quiz: 'Prüfungstraining' };
+  const TITEL = { start: "Angel Bro's", schonzeiten: 'Schonzeiten Bayern', fische: 'Fischlexikon', knoten: 'Angelknoten', ausruestung: 'Ausrüstung', karte: 'Gewässerkarte', quiz: 'Prüfungstraining' };
 
   function render() {
     const [tab, param] = (location.hash.slice(1) || 'start').split('/');
@@ -510,6 +597,7 @@
     $back.hidden = !(param && ['fische', 'knoten', 'ausruestung'].includes(name)) && name !== 'quiz';
     document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (name === 'quiz' && a.dataset.tab === 'start')));
     if (v.after) v.after(param);
+    fotosEinsetzen();
   }
   let letzteSeite = '';
   window.addEventListener('hashchange', () => {

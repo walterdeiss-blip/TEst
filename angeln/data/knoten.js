@@ -2,6 +2,13 @@
  * schwierigkeit: 1 (leicht) bis 3 (schwer), tragkraft: ungefähre Knotenfestigkeit. */
 'use strict';
 
+const KNOTEN_KATEGORIE = {
+  clinch: 'Haken & Köder', palomar: 'Haken & Köder', uni: 'Haken & Köder', trilene: 'Haken & Köder', plaettchen: 'Haken & Köder', snell: 'Haken & Köder', rapala: 'Haken & Köder',
+  blut: 'Schnüre verbinden', doppeluni: 'Schnüre verbinden', albright: 'Schnüre verbinden', alberto: 'Schnüre verbinden', fg: 'Schnüre verbinden', chirurgenknoten: 'Schnüre verbinden',
+  chirurgenschlaufe: 'Schlaufen', perfektion: 'Schlaufen', dropper: 'Schlaufen',
+  spulen: 'Sonstiges', stopper: 'Sonstiges',
+};
+
 const KNOTEN = [
   {
     id: 'clinch', name: 'Verbesserter Clinchknoten', zweck: 'Haken, Wirbel, Kunstköder an Monofil', schwierigkeit: 1, tragkraft: 'ca. 90 %',
@@ -139,6 +146,94 @@ const KNOTEN = [
     ],
     tipp: 'Gegen Rutschen den Stopper vor dem Verschieben leicht anfeuchten.',
   },
+  {
+    id: 'trilene', name: 'Trilene-Knoten', zweck: 'Haken, Wirbel, Köder – besonders abriebfest am Öhr', schwierigkeit: 1, tragkraft: 'ca. 90–95 %',
+    schnur: 'Monofil, Fluorocarbon',
+    schritte: [
+      'Schnur zweimal durch das Öhr führen, sodass eine doppelte Schlinge am Öhr entsteht.',
+      'Die doppelte Schlinge etwas offen lassen (ca. 3 mm).',
+      'Das freie Ende 5-mal um die Hauptschnur wickeln.',
+      'Das Ende durch die doppelte Schlinge am Öhr zurückführen.',
+      'Anfeuchten, langsam festziehen, Überstand kürzen.',
+    ],
+    tipp: 'Robuster als der Clinchknoten, weil die Schnur doppelt im Öhr liegt.',
+  },
+  {
+    id: 'rapala', name: 'Rapala-Schlaufenknoten', zweck: 'Kunstköder mit lockerer Schlaufe – mehr Eigenbewegung', schwierigkeit: 2, tragkraft: 'ca. 85 %',
+    schnur: 'Monofil, Fluorocarbon',
+    schritte: [
+      'Etwa 10 cm vor dem Schnurende einen lockeren Überhandknoten binden.',
+      'Das freie Ende durch die Öse des Köders führen.',
+      'Das Ende zurück durch den Überhandknoten stecken – von derselben Seite, aus der die Schnur kam.',
+      'Das Ende 3-mal um die Hauptschnur wickeln.',
+      'Das Ende zurück durch den Überhandknoten führen, dann durch die neue Schlaufe zwischen den Wicklungen.',
+      'Anfeuchten, Schlaufengröße einstellen und an Hauptschnur und Ende festziehen.',
+    ],
+    tipp: 'Wobbler und Gummifische laufen mit der offenen Schlaufe lebendiger.',
+  },
+  {
+    id: 'blut', name: 'Blutknoten', zweck: 'Zwei etwa gleich dicke Monofil-Schnüre verbinden', schwierigkeit: 2, tragkraft: 'ca. 85 %',
+    schnur: 'Monofil, Fluorocarbon mit ähnlichem Durchmesser',
+    schritte: [
+      'Beide Schnurenden ca. 15 cm überlappend kreuzen.',
+      'Das erste Ende 5- bis 6-mal um die andere Schnur wickeln.',
+      'Das Ende zurückführen und durch die Lücke stecken, in der sich die Schnüre kreuzen.',
+      'Das zweite Ende genauso oft in Gegenrichtung um die erste Schnur wickeln.',
+      'Dieses Ende durch dieselbe Lücke stecken – aus der Gegenrichtung.',
+      'Anfeuchten, an den Hauptschnüren gleichmäßig festziehen, Enden kürzen.',
+    ],
+    tipp: 'Sehr schlank – gut zum Verlängern oder für Vorfächer gleicher Stärke.',
+  },
+  {
+    id: 'alberto', name: 'Alberto-Knoten', zweck: 'Geflochtene an Fluorocarbon/Mono-Vorfach (Schlagschnur)', schwierigkeit: 2, tragkraft: 'ca. 90 %',
+    schnur: 'Geflochtene an Monofil/Fluorocarbon',
+    schritte: [
+      'Aus dem Vorfach (Mono/Fluo) eine Schlaufe legen.',
+      'Die Geflochtene ca. 20 cm durch die Schlaufe stecken.',
+      'Die Geflochtene 7-mal um beide Schenkel der Schlaufe wickeln – Richtung Schlaufenende.',
+      'Dann 7-mal zurück wickeln – Richtung Anfang, über die ersten Wicklungen.',
+      'Das Ende der Geflochtenen auf derselben Seite durch die Schlaufe führen, auf der es hineinkam.',
+      'Gut anfeuchten, alle vier Enden langsam festziehen, Enden kürzen.',
+    ],
+    tipp: 'Läuft schlank durch die Rutenringe – beliebt beim Spinnfischen auf Zander und Barsch.',
+  },
+  {
+    id: 'fg', name: 'FG-Knoten', zweck: 'Sehr dünne, starke Verbindung Geflochtene ↔ Fluorocarbon', schwierigkeit: 3, tragkraft: 'ca. 95 %',
+    schnur: 'Geflochtene an Fluorocarbon/Mono',
+    schritte: [
+      'Die Geflochtene unter Spannung halten (z. B. Rute im Halter, Schnur um die Hand).',
+      'Das Vorfach schräg über die Geflochtene legen.',
+      'Die Geflochtene abwechselnd über und unter dem Vorfach kreuzweise um das Vorfach wickeln – insgesamt ca. 20 Kreuzwicklungen.',
+      'Mit der Geflochtenen 2 halbe Schläge um Vorfach und Geflochtene machen und festziehen.',
+      'Das Vorfachende knapp abschneiden.',
+      'Mit der Geflochtenen noch 4–6 halbe Schläge nur um die Hauptschnur legen, Ende kürzen.',
+    ],
+    tipp: 'Braucht Übung, ist aber die dünnste und stärkste Schlagschnurverbindung.',
+  },
+  {
+    id: 'perfektion', name: 'Perfektionsschlaufe', zweck: 'Kleine, gerade Endschlaufe (z. B. für Vorfächer)', schwierigkeit: 2, tragkraft: 'ca. 90 %',
+    schnur: 'Monofil, Fluorocarbon',
+    schritte: [
+      'Mit dem Ende eine Schlaufe hinter der Hauptschnur legen.',
+      'Eine zweite, kleinere Schlaufe vor der ersten legen.',
+      'Das freie Ende zwischen die beiden Schlaufen führen.',
+      'Die zweite Schlaufe durch die erste ziehen.',
+      'Anfeuchten und an Schlaufe und Hauptschnur festziehen.',
+    ],
+    tipp: 'Die Schlaufe steht exakt in Zugrichtung – ideal für Schlaufe-in-Schlaufe-Verbindungen.',
+  },
+  {
+    id: 'dropper', name: 'Seitenarm-Schlaufe (Dropper Loop)', zweck: 'Seitliche Schlaufe in der Hauptschnur – für Seitenarm-Montagen', schwierigkeit: 2, tragkraft: 'ca. 80 %',
+    schnur: 'Monofil, Fluorocarbon',
+    schritte: [
+      'In der Schnur eine Schlaufe von ca. 10 cm legen.',
+      'Die überkreuzten Schnurteile 6- bis 8-mal umeinander drehen.',
+      'Die Schlaufe durch die mittlere Öffnung der Drehungen schieben.',
+      'Schlaufe festhalten (z. B. mit den Zähnen) und an beiden Schnurenden gleichmäßig ziehen.',
+      'Die Schlaufe steht danach seitlich ab – dort ein Vorfach einhängen.',
+    ],
+    tipp: 'Gut für Hegenen und Paternoster-Montagen mit mehreren Ködern (erlaubte Hakenzahl beachten!).',
+  },
 ];
 
-if (typeof module !== 'undefined') module.exports = { KNOTEN };
+if (typeof module !== 'undefined') module.exports = { KNOTEN, KNOTEN_KATEGORIE };
