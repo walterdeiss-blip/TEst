@@ -293,6 +293,47 @@ fieldset.verbleib input { width: 20px; height: 20px; accent-color: var(--brand2)
 .card.mehr { display: flex; gap: 14px; align-items: center; }
 .card.mehr > span { font-size: 1.8rem; }
 .card.mehr p { margin: 2px 0 0; }
+/* ---------- Angelplätze, Scheine, Auswertung ---------- */
+.badge.gelb { background: #fff3d6; color: #8a5a00; border-color: transparent; }
+html[data-theme="dunkel"] .badge.gelb { background: #3a2b10; color: #ffd28a; }
+html[data-theme="dunkel"] .hw.gelb { background: #3a2b10; color: #ffd28a; }
+.platz-pin { background: #8e44ad; color: #fff; border: 2px solid #fff; border-radius: 50%; display: grid; place-items: center; font-size: 14px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.leaflet-container.waehlen { cursor: crosshair; }
+.mapbar .platz-btn { color: #8e44ad; font-size: 1.15rem; }
+.mapbar .platz-btn.on { background: #8e44ad; border-color: #8e44ad; color: #fff; }
+html[data-theme="dunkel"] .mapbar .platz-btn { color: #c48ee0; }
+html[data-theme="dunkel"] .mapbar .platz-btn.on { color: #fff; }
+.platz-icon { width: 84px; height: 64px; flex: none; border-radius: 10px; background: #8e44ad; color: #fff; display: grid; place-items: center; font-size: 1.7rem; }
+.schein-icon { font-size: 1.9rem; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.pre { white-space: pre-wrap; }
+.chips.pick { margin-top: 6px; }
+.form .chips.pick label.chip, .chips.pick label.chip { display: inline-flex; align-items: center; margin: 0; font-weight: 500; font-size: .85rem; cursor: pointer; position: relative; }
+.chips.pick input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.chips.pick label.chip:has(input:checked) { background: var(--brand2); border-color: var(--brand2); color: #fff; }
+.chips.pick label.chip:has(input:focus-visible) { outline: 2px solid var(--brand2); outline-offset: 2px; }
+.form fieldset.pos { border: 1px solid var(--line); border-radius: 12px; padding: 2px 12px 4px; margin: 12px 0 0; }
+.form fieldset.pos legend { font-weight: 600; font-size: .88rem; padding: 0 4px; }
+.form label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
+.form input[type=date] { font: inherit; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 12px; padding: 10px 12px; min-height: 44px; width: 100%; box-sizing: border-box; }
+.form input:disabled { opacity: .45; }
+h3.sub { margin: 16px 0 4px; font-size: .95rem; }
+details.auswahl summary { font-weight: 600; font-size: .88rem; }
+.regel { display: grid; grid-template-columns: 1fr 68px 72px auto; gap: 6px; margin: 6px 0; align-items: center; }
+.form .regel input, .form .regel select { min-height: 40px; padding: 6px 8px; margin: 0; width: 100%; box-sizing: border-box; }
+.bar { display: grid; grid-template-columns: 118px 1fr 30px; gap: 8px; align-items: center; margin: 7px 0; font-size: .88rem; }
+.bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar i { height: 12px; background: var(--bg); border-radius: 6px; overflow: hidden; }
+.bar i b { display: block; height: 100%; background: var(--brand2); border-radius: 6px; opacity: .65; }
+.bar.top i b { opacity: 1; background: var(--accent); }
+.bar.top span { font-weight: 700; }
+.bar em { font-style: normal; font-weight: 700; text-align: right; }
+.erinnerung { padding: 10px 12px; }
+.erinnerung a.hw { display: block; text-decoration: none; }
+.tips { margin: 6px 0 0; padding-left: 18px; }
+.tips li { margin: 6px 0; }
+.druck .wasserlinie { stroke: var(--water); }
+
 @media print {
   .topbar, .tabs, .row, .disclaimer { display: none !important; }
   body { padding: 0; background: #fff; }

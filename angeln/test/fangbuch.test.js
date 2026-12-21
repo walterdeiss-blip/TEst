@@ -66,3 +66,35 @@ test('Import übernimmt nur neue, gültige Einträge', () => {
   assert.equal(r.faenge.length, 2);
   assert.throws(() => FB.importieren([], { foo: 1 }));
 });
+
+test('Fangwetter: Adresse und Schnappschuss', () => {
+  const jetzt = new Date('2026-12-21T12:00:00');
+  const u = FB.wetterUrl(47.87, 12.43, '2026-12-20T18:30', jetzt);
+  assert.match(u, /^https:\/\/api\.open-meteo\.com\/v1\/forecast\?/);
+  assert.match(u, /start_date=2026-12-19&end_date=2026-12-20/);
+  assert.match(FB.wetterUrl(47.87, 12.43, '2026-05-01T10:00', jetzt), /^https:\/\/archive-api\.open-meteo\.com\/v1\/archive\?/);
+  const time = [], n = 48;
+  for (let h = 0; h < n; h++) time.push((h < 24 ? '2026-12-19' : '2026-12-20') + 'T' + String(h % 24).padStart(2, '0') + ':00');
+  const j = { hourly: { time, temperature_2m: time.map(() => 4.26), surface_pressure: time.map((_, k) => 1020 - k * 0.5), cloud_cover: time.map(() => 80), wind_speed_10m: time.map(() => 2.5), wind_direction_10m: time.map(() => 270), precipitation: time.map(() => 0.2), weather_code: time.map(() => 3) } };
+  const w = FB.wetterSchnappschuss(j, '2026-12-20T18:30');
+  assert.equal(w.temp, 4.3); assert.equal(w.druckTrend, -1.5); assert.equal(w.regen, 0.6); assert.equal(w.code, 3);
+  assert.equal(FB.wetterSchnappschuss(j, '2026-12-22T10:00'), null);
+  assert.equal(FB.wetterSchnappschuss({}, '2026-12-20T10:00'), null);
+});
+
+test('Was funktioniert bei mir?', () => {
+  const mond = () => ({ anteil: 0.5 });
+  const f = [
+    fang({ koeder: 'Gummifisch', zeit: '2026-06-10T06:30', wetter: { druckTrend: -2, wolken: 90, wind: 2, temp: 18, wasser: 16 } }),
+    fang({ koeder: 'Gummifisch', zeit: '2026-06-11T19:30', wetter: { druckTrend: -1.2, wolken: 50, wind: 4, temp: 22 } }),
+    fang({ koeder: 'Wurm', zeit: '2026-10-11T19:00' }),
+  ];
+  const m = FB.muster(f, mond);
+  assert.equal(m.anzahl, 3); assert.equal(m.mitWetter, 2);
+  const g = t => m.gruppen.find(x => x.titel === t);
+  assert.deepEqual(g('Köder').eintraege.map(e => [e.label, e.n]), [['Gummifisch', 2], ['Wurm', 1]]);
+  assert.deepEqual(g('Tageszeit').eintraege.map(e => e.label), ['Morgen', 'Abend']);
+  assert.equal(g('Luftdruck').basis, 2); assert.equal(g('Luftdruck').eintraege[0].label, 'fallend');
+  assert.equal(g('Mond').eintraege[0].label, 'Vollmond');
+  assert.equal(FB.tageszeit('2026-01-01T23:10'), 'Nacht');
+});
