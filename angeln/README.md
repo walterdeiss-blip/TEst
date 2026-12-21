@@ -1,4 +1,4 @@
-# Angeln Bayern – Einsteiger-Begleiter
+# Angel Bro's – Einsteiger-Begleiter fürs Angeln in Bayern
 
 Web-App (PWA) für alle, die gerade den Fischereischein in Bayern machen oder frisch angefangen haben.
 Läuft im Browser, lässt sich aufs Handy installieren und funktioniert offline (nur die Karte braucht Internet).
@@ -11,8 +11,8 @@ Läuft im Browser, lässt sich aufs Handy installieren und funktioniert offline 
 |---|---|
 | **Start** | Welche Fische heute geschont sind, was sich in den nächsten Wochen ändert, Fangcheck („Darf ich den 45-cm-Hecht mitnehmen?“), Prüfungsquiz, Grundwissen Bayern |
 | **Schonzeit** | Alle Arten mit Schonzeit, Schonmaß, Monatsleiste und Filter *geschont/frei*, ganzjährig geschonte Arten |
-| **Fische** | Fischlexikon mit Steckbrief (Erkennen, Lebensraum, Nahrung, Laichzeit) und passendem Angel-Set (Rute, Rolle, Schnur, Vorfach, Haken, Köder) |
-| **Knoten** | 11 Angelknoten Schritt für Schritt mit Lernfortschritt und Link zur Videosuche |
+| **Fische** | Fischlexikon mit echten Fotos (Wikipedia/Wikimedia Commons, offline gespeichert), Steckbrief (Erkennen, Lebensraum, Nahrung, Laichzeit) und passendem Angel-Set (Rute, Rolle, Schnur, Vorfach, Haken, Köder) |
+| **Knoten** | 18 Angelknoten mit Zeichnung, Schritt für Schritt mit Lernfortschritt und Link zur Videosuche |
 | **Ausrüstung** | Angel-Sets nach Methode (Stippe bis Waller) mit Kostenrahmen, abhakbare Packliste |
 | **Karte** | 45 bekannte Seen und Flüsse in Bayern (OpenStreetMap), Filter nach Typ und Fischart, je Gewässer Links zu Tageskarten-Suche, Angelverein, Fischereiverband und Route. Eigene Vereins-Links lassen sich pro Gewässer speichern. Mit **„+ Weitere Gewässer“** werden alle benannten Gewässer im Ausschnitt aus OpenStreetMap nachgeladen. |
 
