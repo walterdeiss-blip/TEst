@@ -27,9 +27,10 @@ const BEISS = (() => {
   /** Antwort von Open-Meteo in ein einfaches Format bringen. */
   function wetterAusOpenMeteo(j) {
     const h = j.hourly, d = j.daily;
+    const leer = () => h.time.map(() => null); // fehlende Felder nicht abstürzen lassen
     return {
-      zeit: h.time, temp: h.temperature_2m, druck: h.surface_pressure, wolken: h.cloud_cover,
-      wind: h.wind_speed_10m, regen: h.precipitation,
+      zeit: h.time, temp: h.temperature_2m || leer(), druck: h.surface_pressure || leer(), wolken: h.cloud_cover || leer(),
+      wind: h.wind_speed_10m || leer(), regen: h.precipitation || leer(),
       tage: d.time.map((datum, i) => ({ datum, sonnenauf: stundeAus(d.sunrise[i]), sonnenunter: stundeAus(d.sunset[i]) })),
     };
   }

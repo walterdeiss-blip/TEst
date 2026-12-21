@@ -480,6 +480,7 @@
         ${extLink(suche('Angelverein ' + g.name), '👥 Angelverein suchen', 'btn sm')}
         ${g.bezirk ? extLink(suche('Fischereiverband ' + g.bezirk), '🏛 Fischereiverband ' + g.bezirk, 'btn sm') : ''}
         ${extLink(route(g.lat, g.lon), '🧭 Route', 'btn sm')}
+        <a class="btn sm" href="#wetter/${g.id.startsWith('osm-') ? encodeURIComponent('@' + g.lat.toFixed(4) + ',' + g.lon.toFixed(4) + ',' + g.name) : g.id}">🌤 Wetter</a>
       </div>
       <button class="btn sm" data-addlink="${esc(g.id)}" data-name="${esc(g.name)}">+ Eigenen Vereins-Link speichern</button>
     </div>`;
@@ -582,7 +583,7 @@
       <p class="small muted">Kartendaten © OpenStreetMap-Mitwirkende. Gewässerangaben ohne Gewähr – Fischereirechte und Zugang immer vor Ort klären.</p>
     </section>
     <section class="card"><h3>Gewässerliste</h3>
-      <ul class="list">${GEWAESSER.map(g => `<li><a href="#karte/${g.id}">${esc(g.name)}</a> <small class="muted">${esc(g.typ)} · ${esc(g.bezirk)}</small></li>`).join('')}</ul>
+      <ul class="list">${GEWAESSER.map(g => `<li><a href="#karte/${g.id}">${esc(g.name)}</a> <span><small class="muted">${esc(g.typ)} · ${esc(g.bezirk)}</small> <a class="wlink" href="#wetter/${g.id}" aria-label="Wetter ${esc(g.name)}">🌤</a></span></li>`).join('')}</ul>
     </section>`;
   views.karte.after = (id) => {
     document.getElementById('mapslot').appendChild($mapWrap);
@@ -718,7 +719,7 @@
         <div><span>Bewölkung</span><b>${Math.round(w.wolken[i12])} %</b></div>
         <div><span>Mond</span><b>${mond.symbol} ${esc(mond.name)}</b></div>
       </div>
-      <p class="small muted">${esc(ort.name)} · ☀️ ${hm(t.sonnenauf)}–${hm(t.sonnenunter)} Uhr${res.alt ? ' · ⚠︎ offline, letzter Stand' : ''}</p>
+      <p class="small muted">${esc(ort.name)} · ☀️ ${hm(t.sonnenauf)}–${hm(t.sonnenunter)} Uhr${res.alt ? ' · ⚠︎ offline, letzter Stand' : ''} · <a href="#wetter/${ort.id ? ort.id : encodeURIComponent('@' + ort.lat.toFixed(4) + ',' + ort.lon.toFixed(4) + ',' + ort.name)}">🌤 Wetter-Details ›</a></p>
       <details class="wasser"><summary>Wassertemperatur selbst gemessen?</summary>
         <div class="row"><input type="number" id="b-wasser" min="0" max="35" step="0.5" inputmode="decimal" placeholder="z. B. ${wasserGeschaetzt}" value="${manuell ? wasser : ''}" aria-label="Wassertemperatur °C">
         <button class="btn" id="b-wasser-ok">Übernehmen</button>${manuell ? '<button class="btn" id="b-wasser-weg">Schätzen</button>' : ''}</div>
@@ -1126,6 +1127,160 @@
     });
   };
 
+  /* ---------- Wetter am Gewässer ---------- */
+  let wetterDetailAnfrage = null;
+
+  /** Ort aus der Adresse: Gewässer-ID, "@lat,lon,Name" (z. B. OSM-Gewässer) oder der zuletzt gewählte Ort. */
+  function ortAusParam(param) {
+    if (param && gewaesserById[param]) { const g = gewaesserById[param]; return { id: g.id, name: g.name, lat: g.lat, lon: g.lon }; }
+    if (param && param.startsWith('@')) {
+      const [lat, lon, ...name] = param.slice(1).split(',');
+      if (+lat && +lon) return { name: name.join(',') || 'Gewässer', lat: +lat, lon: +lon };
+    }
+    return ortAktuell();
+  }
+
+  function wetterDetailLaden(ort) {
+    const key = wetterSchluessel(ort);
+    const cache = store.get('wetterDetail', null);
+    const passend = cache && cache.key === key;
+    if (passend && Date.now() - cache.zeit < 20 * 60000) return Promise.resolve({ j: cache.daten, zeit: cache.zeit });
+    if (wetterDetailAnfrage && wetterDetailAnfrage.key === key) return wetterDetailAnfrage.p;
+    const p = fetch(WETTER.url(ort.lat, ort.lon))
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(j => { store.set('wetterDetail', { key, zeit: Date.now(), daten: j }); return { j, zeit: Date.now() }; })
+      .catch(e => { if (passend) return { j: cache.daten, zeit: cache.zeit, alt: true }; throw e; })
+      .finally(() => { wetterDetailAnfrage = null; });
+    wetterDetailAnfrage = { key, p };
+    return p;
+  }
+
+  function druckKurve(h, i) {
+    const von = Math.max(0, i - 24), bis = Math.min(h.time.length - 1, i + 24);
+    const werte = h.surface_pressure.slice(von, bis + 1);
+    if (werte.length < 4 || werte.some(v => v === null)) return '';
+    const min = Math.min(...werte) - 1, max = Math.max(...werte) + 1;
+    const x = k => (k / (werte.length - 1)) * 300, y = v => 70 - ((v - min) / (max - min)) * 60;
+    const punkte = werte.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const jetzt = x(i - von);
+    return `<svg class="druck" viewBox="0 0 300 90" role="img" aria-label="Luftdruck der letzten und nächsten 24 Stunden">
+      <rect x="${jetzt}" y="0" width="${300 - jetzt}" height="74" class="zukunft"/>
+      <polyline points="${punkte}" fill="none" class="linie"/>
+      <line x1="${jetzt}" x2="${jetzt}" y1="0" y2="74" class="jetzt"/>
+      <text x="2" y="86">−24 h</text><text x="${jetzt}" y="86" text-anchor="middle">jetzt</text><text x="298" y="86" text-anchor="end">+24 h</text>
+      <text x="298" y="10" text-anchor="end">${Math.round(max - 1)} hPa</text><text x="298" y="68" text-anchor="end">${Math.round(min + 1)} hPa</text>
+    </svg>`;
+  }
+
+  views.wetter = (param) => {
+    const ort = ortAusParam(param);
+    return `
+      <section class="card">
+        <select id="w-ort" aria-label="Gewässer wählen">
+          <option value="">📍 ${esc(ort.name)}</option>
+          <option value="__gps">📍 Mein Standort</option>
+          ${GEWAESSER.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}
+        </select>
+        <div id="w-inhalt" aria-live="polite"><p class="muted center">Wetter wird geladen …</p></div>
+      </section>
+      <div id="w-rest"></div>
+      <p class="disclaimer">Wetterdaten: Open-Meteo.com · Angaben ohne Gewähr – bei Unwetterwarnungen gilt der Deutsche Wetterdienst.</p>`;
+  };
+  views.wetter.after = (param) => {
+    const ort = ortAusParam(param);
+    const sel = document.getElementById('w-ort');
+    sel.addEventListener('change', () => {
+      if (sel.value === '__gps') {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(p => {
+          const o = { name: 'Mein Standort', lat: p.coords.latitude, lon: p.coords.longitude };
+          store.set('beissOrt', o);
+          location.hash = 'wetter/' + encodeURIComponent('@' + o.lat.toFixed(4) + ',' + o.lon.toFixed(4) + ',Mein Standort');
+        }, () => alert('Standort konnte nicht ermittelt werden.'), { timeout: 10000 });
+      } else if (sel.value) location.hash = 'wetter/' + sel.value;
+    });
+    wetterFuellen(ort);
+  };
+
+  async function wetterFuellen(ort) {
+    const $i = document.getElementById('w-inhalt'), $r = document.getElementById('w-rest');
+    let res;
+    try { res = await wetterDetailLaden(ort); } catch {
+      if ($i) $i.innerHTML = '<p class="result no">Wetter konnte nicht geladen werden – besteht eine Internetverbindung?</p>';
+      return;
+    }
+    if (!$i || !$i.isConnected) return;
+    const j = res.j, c = j.current, h = j.hourly, d = j.daily;
+    const jetztIso = c.time || new Date().toISOString();
+    const i = WETTER.stundenIndex(h.time, jetztIso);
+    const cc = WETTER.code(c.weather_code, c.is_day === 0);
+    const tend = WETTER.drucktendenz(h.surface_pressure, i);
+    const bf = WETTER.beaufort(c.wind_speed_10m);
+    const tagIdx = Math.max(0, d.time.indexOf(jetztIso.slice(0, 10)));
+    const mond = BEISS.mondphase(new Date());
+    const hinw = WETTER.hinweise(j, i);
+    const kmh = ms => Math.round(ms * 3.6);
+    const stand = new Date(res.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+
+    $i.innerHTML = `
+      <div class="wnow">
+        <div class="wicon">${cc.icon}</div>
+        <div><div class="wtemp">${Math.round(c.temperature_2m)}°</div><div>${esc(cc.text)}</div>
+          <div class="small muted">gefühlt ${Math.round(c.apparent_temperature)}° · heute ${Math.round(d.temperature_2m_min[tagIdx])}° / ${Math.round(d.temperature_2m_max[tagIdx])}°</div></div>
+      </div>
+      <div class="wx">
+        <div><span>Wind</span><b>${kmh(c.wind_speed_10m)} km/h ${WETTER.richtung(c.wind_direction_10m)}</b><small>${bf.bft} Bft · ${esc(bf.text)}</small></div>
+        <div><span>Böen</span><b>${kmh(c.wind_gusts_10m)} km/h</b></div>
+        <div><span>Luftdruck</span><b>${Math.round(c.surface_pressure)} hPa ${tend.pfeil}</b><small>${tend.text}</small></div>
+        <div><span>Luftfeuchte</span><b>${Math.round(c.relative_humidity_2m)} %</b></div>
+        <div><span>Bewölkung</span><b>${Math.round(c.cloud_cover)} %</b></div>
+        <div><span>Regen heute</span><b>${(d.precipitation_sum[tagIdx] || 0).toLocaleString('de-DE', { maximumFractionDigits: 1 })} mm</b><small>${d.precipitation_probability_max[tagIdx] ?? 0} % Wahrsch.</small></div>
+        <div><span>Sonne</span><b>${d.sunrise[tagIdx].slice(11, 16)} – ${d.sunset[tagIdx].slice(11, 16)}</b></div>
+        <div><span>Mond</span><b>${mond.symbol} ${Math.round(mond.beleuchtung * 100)} %</b><small>${esc(mond.name)}</small></div>
+        <div><span>Stand</span><b>${stand} Uhr</b><small>${res.alt ? '⚠︎ offline' : 'aktuell'}</small></div>
+      </div>
+      <div class="row wrap">
+        <a class="btn sm primary" href="#beissindex" id="w-beiss">🎣 Beißindex hier</a>
+        ${ort.id ? `<a class="btn sm" href="#karte/${ort.id}">🗺 Auf der Karte</a>` : ''}
+        ${extLink(route(ort.lat, ort.lon), '🧭 Route', 'btn sm')}
+      </div>`;
+    document.getElementById('w-beiss').addEventListener('click', () => store.set('beissOrt', ort));
+
+    const stunden = [];
+    for (let k = i; k < Math.min(i + 24, h.time.length); k++) {
+      const s = WETTER.code(h.weather_code[k], h.is_day[k] === 0);
+      stunden.push(`<div class="hcell${k === i ? ' now' : ''}">
+        <span class="small">${k === i ? 'Jetzt' : h.time[k].slice(11, 13) + ' Uhr'}</span>
+        <span class="hicon" title="${esc(s.text)}">${s.icon}</span>
+        <b>${Math.round(h.temperature_2m[k])}°</b>
+        <span class="small rain">${h.precipitation_probability[k] ? '💧' + h.precipitation_probability[k] + '%' : '&nbsp;'}</span>
+        <span class="small muted">${kmh(h.wind_speed_10m[k])} ${WETTER.richtung(h.wind_direction_10m[k])}</span>
+      </div>`);
+    }
+    const tmin = Math.min(...d.temperature_2m_min), tmax = Math.max(...d.temperature_2m_max), spanne = Math.max(1, tmax - tmin);
+    const tage = d.time.map((t, k) => {
+      if (t < jetztIso.slice(0, 10)) return '';
+      const s = WETTER.code(d.weather_code[k]);
+      const l = ((d.temperature_2m_min[k] - tmin) / spanne) * 100, r = ((d.temperature_2m_max[k] - tmin) / spanne) * 100;
+      return `<div class="drow">
+        <b class="dname">${esc(WETTER.tagName(t, jetztIso))}</b>
+        <span class="dicon" title="${esc(s.text)}">${s.icon}</span>
+        <span class="small rain">${d.precipitation_probability_max[k] ? '💧' + d.precipitation_probability_max[k] + '%' : ''}</span>
+        <span class="tmin">${Math.round(d.temperature_2m_min[k])}°</span>
+        <span class="tbar"><i style="left:${l}%;width:${Math.max(4, r - l)}%"></i></span>
+        <span class="tmax">${Math.round(d.temperature_2m_max[k])}°</span>
+        <span class="small muted dwind">💨 ${kmh(d.wind_speed_10m_max[k])}${d.wind_gusts_10m_max[k] >= 12 ? ` <b class="boe">(${kmh(d.wind_gusts_10m_max[k])})</b>` : ''}</span>
+      </div>`;
+    }).join('');
+
+    $r.innerHTML = `
+      ${hinw.length ? `<section class="card hinweise">${hinw.map(x => `<div class="hw ${x.stufe}">${x.stufe === 'rot' ? '⚠️' : x.stufe === 'blau' ? '❄️' : 'ℹ️'} ${esc(x.text)}</div>`).join('')}</section>` : ''}
+      <section class="card"><h3>Nächste 24 Stunden</h3><div class="hscroll">${stunden.join('')}</div></section>
+      <section class="card"><h3>7 Tage</h3>${tage}<p class="small muted">💨 Wind max. in km/h, in Klammern kräftige Böen</p></section>
+      <section class="card"><h3>Luftdruck</h3>${druckKurve(h, i)}
+        <p class="small muted">Anglerregel: Leicht fallender Luftdruck vor einem Wetterwechsel macht Raubfische oft aktiv, stark steigender Druck nach einer Front bremst die Beißlaune.</p></section>`;
+  }
+
   /* ---------- Mehr ---------- */
   views.mehr = () => `
     <div class="cards">
@@ -1136,7 +1291,7 @@
     </div>`;
 
   /* ---------- Router ---------- */
-  const TITEL = { start: "Angel Bro's", schonzeiten: 'Schonzeiten Bayern', fische: 'Fischlexikon', knoten: 'Angelknoten', ausruestung: 'Ausrüstung', karte: 'Gewässerkarte', quiz: 'Prüfungstraining', beissindex: 'Beißindex', fangbuch: 'Fangbuch', mehr: 'Mehr' };
+  const TITEL = { start: "Angel Bro's", schonzeiten: 'Schonzeiten Bayern', fische: 'Fischlexikon', knoten: 'Angelknoten', ausruestung: 'Ausrüstung', karte: 'Gewässerkarte', quiz: 'Prüfungstraining', beissindex: 'Beißindex', fangbuch: 'Fangbuch', mehr: 'Mehr', wetter: 'Wetter am Gewässer' };
   const UNTER_MEHR = ['knoten', 'ausruestung', 'quiz'];
 
   function render() {
@@ -1147,8 +1302,8 @@
     if (name !== 'quiz' && quiz && quiz.i >= quiz.fragen.length) quiz = null;
     $view.innerHTML = v(param);
     $title.textContent = TITEL[name];
-    $back.hidden = !(param && ['fische', 'knoten', 'ausruestung', 'fangbuch'].includes(name)) && !UNTER_MEHR.includes(name);
-    document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (UNTER_MEHR.includes(name) && a.dataset.tab === 'mehr')));
+    $back.hidden = !(param && ['fische', 'knoten', 'ausruestung', 'fangbuch'].includes(name)) && !UNTER_MEHR.includes(name) && name !== 'wetter';
+    document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (UNTER_MEHR.includes(name) && a.dataset.tab === 'mehr') || (name === 'wetter' && a.dataset.tab === 'karte')));
     if (v.after) v.after(param);
     fotosEinsetzen();
   }
@@ -1161,7 +1316,7 @@
   });
   $back.addEventListener('click', () => {
     const tab = (location.hash.slice(1) || 'start').split('/')[0];
-    if (history.length > 1) history.back(); else location.hash = tab;
+    if (history.length > 1) history.back(); else location.hash = tab === 'wetter' ? 'karte' : tab;
   });
   render();
 
