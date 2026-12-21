@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123b2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Angeln Bayern">
+  <meta name="description" content="Begleiter für Angel-Einsteiger in Bayern: Schonzeiten, Fischlexikon, Knoten, Angel-Sets und Gewässerkarte.">
+  <title>Angeln Bayern</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 18h2"/></symbol>
+      <symbol id="i-fish" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-5 8-7 13-5 2 .8 3.7 2.4 5 5-1.3 2.6-3 4.2-5 5-5 2-10 0-13-5z"/><path d="M20 12l2-3v6z"/><circle cx="7" cy="11" r=".8" fill="currentColor"/></symbol>
+      <symbol id="i-knot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20c4-4 4-8 1-10s-1-6 3-6 6 4 4 8-1 8 3 8 6-3 7-6"/><circle cx="12" cy="12" r="2.2"/></symbol>
+      <symbol id="i-rod" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21L19 3"/><path d="M19 3c1.5 4 1.5 9 0 14"/><circle cx="19" cy="19" r="2"/><circle cx="7" cy="16" r="2.4"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <button class="back" id="back" aria-label="Zurück" hidden><svg><use href="#i-back"/></svg></button>
+    <h1 id="title">Angeln Bayern</h1>
+    <button class="install" id="install" hidden>📲 Installieren</button>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <nav class="tabs" aria-label="Bereiche">
+    <a href="#start" data-tab="start"><svg><use href="#i-home"/></svg><span>Start</span></a>
+    <a href="#schonzeiten" data-tab="schonzeiten"><svg><use href="#i-cal"/></svg><span>Schonzeit</span></a>
+    <a href="#fische" data-tab="fische"><svg><use href="#i-fish"/></svg><span>Fische</span></a>
+    <a href="#knoten" data-tab="knoten"><svg><use href="#i-knot"/></svg><span>Knoten</span></a>
+    <a href="#ausruestung" data-tab="ausruestung"><svg><use href="#i-rod"/></svg><span>Ausrüstung</span></a>
+    <a href="#karte" data-tab="karte"><svg><use href="#i-map"/></svg><span>Karte</span></a>
+  </nav>
+
+  <script src="vendor/leaflet.js"></script>
+  <script src="data/fische.js"></script>
+  <script src="data/knoten.js"></script>
+  <script src="data/ausruestung.js"></script>
+  <script src="data/gewaesser.js"></script>
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
