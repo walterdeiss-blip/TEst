@@ -13,6 +13,7 @@ Läuft im Browser, lässt sich aufs Handy installieren und funktioniert offline 
 | **Schonzeit** | Alle Arten mit Schonzeit, Schonmaß, Monatsleiste und Filter *geschont/frei*, ganzjährig geschonte Arten |
 | **Fische** | Fischlexikon mit echten Fotos (Wikipedia/Wikimedia Commons, offline gespeichert), Steckbrief (Erkennen, Lebensraum, Nahrung, Laichzeit) und passendem Angel-Set (Rute, Rolle, Schnur, Vorfach, Haken, Köder) |
 | **Beißindex** | Für jede Art ein Wert von 0–100 für heute, morgen und übermorgen – aus der Wettervorhersage (Open-Meteo) für deinen Standort oder ein Gewässer: Wassertemperatur (geschätzt oder selbst gemessen), Tageszeit, Luftdruck-Tendenz, Bewölkung, Wind, Regen und Mondphase. Mit bester Uhrzeit, Stundenverlauf und Begründung. Faustregeln, keine Garantie. |
+| **Fangbuch** | Fänge mit Foto, Art, Länge, Gewicht, Datum, Gewässer (Liste, freier Name oder GPS), Köder, Methode, Verbleib und Notiz. Prüft beim Speichern Schonzeit und Schonmaß. Statistik, Filter nach Art, Jahresauswertung der entnommenen Fische je Gewässer (Fangliste, druckbar), Export als CSV, Sicherung/Wiederherstellung als Datei (inkl. Fotos). Daten bleiben nur auf dem Gerät. |
 | **Knoten** | 18 Angelknoten mit Zeichnung, Schritt für Schritt mit Lernfortschritt und Link zur Videosuche |
 | **Ausrüstung** | Angel-Sets nach Methode (Stippe bis Waller) mit Kostenrahmen, abhakbare Packliste |
 | **Karte** | 45 bekannte Seen und Flüsse in Bayern (OpenStreetMap), Filter nach Typ und Fischart, je Gewässer Links zu Tageskarten-Suche, Angelverein, Fischereiverband und Route. Eigene Vereins-Links lassen sich pro Gewässer speichern. Mit **„+ Weitere Gewässer“** werden alle benannten Gewässer im Ausschnitt aus OpenStreetMap nachgeladen. |
@@ -28,5 +29,5 @@ Die Daten stehen in `data/fische.js` und lassen sich leicht anpassen.
 
 - Reines HTML/CSS/JavaScript ohne Build-Schritt; Karte mit [Leaflet](https://leafletjs.com/) (in `vendor/`).
 - Daten: `data/fische.js`, `data/knoten.js`, `data/ausruestung.js`, `data/gewaesser.js`
-- Logik (Schonzeit-Berechnung, Quiz): `logic.js`; Beißindex: `beissindex.js`, Beiß-Profile in `data/fische.js`; Tests: `node --test test/*.test.js`
+- Logik (Schonzeit-Berechnung, Quiz): `logic.js`; Beißindex: `beissindex.js`; Fangbuch: `fangbuch.js`, Beiß-Profile in `data/fische.js`; Tests: `node --test test/*.test.js`
 - Lokal testen: `python3 -m http.server` im Ordner `angeln/` und http://localhost:8000 öffnen.
