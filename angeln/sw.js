@@ -1,10 +1,10 @@
 /* Angel Bro's – Service Worker: installierbar und offline nutzbar (Kartenkacheln brauchen Internet). */
 'use strict';
 
-const VERSION = 'angeln-v2';
+const VERSION = 'angeln-v3';
 const BILDER = 'angeln-bilder'; // Fischfotos von Wikimedia – bleiben über Versionen erhalten
 const CORE = [
-  './', 'index.html', 'style.css', 'app.js', 'logic.js',
+  './', 'index.html', 'style.css', 'app.js', 'logic.js', 'beissindex.js',
   'data/fische.js', 'data/knoten.js', 'knotenbilder.js', 'data/ausruestung.js', 'data/gewaesser.js',
   'vendor/leaflet.js', 'vendor/leaflet.css',
   'manifest.webmanifest', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

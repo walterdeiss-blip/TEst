@@ -479,4 +479,34 @@ const GANZJAEHRIG = [
   { name: 'Steinkrebs', latein: 'Austropotamobius torrentium' },
 ];
 
-if (typeof module !== 'undefined') module.exports = { FISCHE, GANZJAEHRIG, RECHTSSTAND };
+/* Beiß-Profile (Faustregeln aus der Anglerpraxis, keine Wissenschaft):
+ * temp: Wohlfühlbereich Wassertemperatur °C, tol: wie schnell die Aktivität außerhalb abfällt (°C),
+ * zeit: 'daemmerung' | 'nacht' | 'tag' | 'morgen', raub: Raubfisch (mag fallenden Luftdruck),
+ * licht: 'trueb' (lichtscheu, mag Wolken) | 'sonne' | 'egal', regen: mag Regen/Gewitterluft. */
+const BEISSPROFIL = {
+  hecht:             { temp: [8, 18], tol: 9, zeit: 'daemmerung', raub: true, licht: 'trueb' },
+  zander:            { temp: [12, 22], tol: 9, zeit: 'nacht', raub: true, licht: 'trueb' },
+  barsch:            { temp: [12, 22], tol: 9, zeit: 'tag', raub: true, licht: 'egal' },
+  wels:              { temp: [18, 26], tol: 7, zeit: 'nacht', raub: true, licht: 'trueb', regen: true },
+  rapfen:            { temp: [14, 22], tol: 7, zeit: 'morgen', raub: true, licht: 'sonne' },
+  huchen:            { temp: [3, 10], tol: 6, zeit: 'tag', raub: true, licht: 'trueb' },
+  bachforelle:       { temp: [8, 15], tol: 6, zeit: 'daemmerung', raub: true, licht: 'trueb', regen: true },
+  regenbogenforelle: { temp: [8, 17], tol: 7, zeit: 'daemmerung', raub: true, licht: 'trueb', regen: true },
+  seeforelle:        { temp: [5, 13], tol: 6, zeit: 'daemmerung', raub: true, licht: 'trueb' },
+  bachsaibling:      { temp: [6, 14], tol: 6, zeit: 'daemmerung', raub: true, licht: 'trueb' },
+  seesaibling:       { temp: [4, 12], tol: 6, zeit: 'tag', raub: true, licht: 'egal' },
+  aesche:            { temp: [8, 15], tol: 6, zeit: 'tag', raub: false, licht: 'egal' },
+  renke:             { temp: [8, 16], tol: 7, zeit: 'tag', raub: false, licht: 'egal' },
+  aal:               { temp: [16, 25], tol: 6, zeit: 'nacht', raub: true, licht: 'trueb', regen: true },
+  rutte:             { temp: [2, 8], tol: 6, zeit: 'nacht', raub: true, licht: 'trueb' },
+  karpfen:           { temp: [16, 25], tol: 7, zeit: 'daemmerung', raub: false, licht: 'egal' },
+  schleie:           { temp: [16, 24], tol: 6, zeit: 'morgen', raub: false, licht: 'trueb' },
+  brachse:           { temp: [14, 22], tol: 8, zeit: 'daemmerung', raub: false, licht: 'trueb' },
+  rotauge:           { temp: [10, 20], tol: 9, zeit: 'tag', raub: false, licht: 'egal' },
+  rotfeder:          { temp: [16, 24], tol: 7, zeit: 'tag', raub: false, licht: 'sonne' },
+  doebel:            { temp: [14, 22], tol: 9, zeit: 'tag', raub: false, licht: 'sonne' },
+  barbe:             { temp: [14, 22], tol: 7, zeit: 'daemmerung', raub: false, licht: 'trueb', regen: true },
+  nase:              { temp: [10, 18], tol: 7, zeit: 'tag', raub: false, licht: 'sonne' },
+};
+
+if (typeof module !== 'undefined') module.exports = { FISCHE, GANZJAEHRIG, RECHTSSTAND, BEISSPROFIL };
