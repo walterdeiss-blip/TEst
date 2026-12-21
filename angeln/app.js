@@ -155,6 +155,7 @@
         <p class="date">${esc(datumLang(d))}</p>
         <h2>Petri Heil! 🎣</h2>
         <p>Dein Begleiter für den Einstieg ins Angeln in Bayern.</p>
+        <a class="btn hero-btn" href="#fangbuch/neu">＋ Fang eintragen</a>
       </section>
 
       <section class="card">
@@ -210,6 +211,11 @@
       document.getElementById('fc-ergebnis').innerHTML = r.erlaubt
         ? `<div class="result ok">✅ ${esc(f.name)} mit ${l} cm darf nach Landesrecht heute entnommen werden.</div>`
         : `<div class="result no">❌ Zurücksetzen: ${r.gruende.map(esc).join(' und ')}.</div>`;
+      document.getElementById('fc-ergebnis').insertAdjacentHTML('beforeend', '<button class="btn sm" id="fc-eintragen">＋ Als Fang eintragen</button>');
+      document.getElementById('fc-eintragen').addEventListener('click', () => {
+        fangVorlage = { art: f.id, laenge: l, entnommen: r.erlaubt };
+        location.hash = 'fangbuch/neu';
+      });
     });
   };
 
@@ -765,18 +771,384 @@
     } catch { el.innerHTML = '<p class="small muted">Beißindex braucht einmalig eine Internetverbindung für die Wetterdaten.</p>'; }
   }
 
+  /* ---------- Fangbuch ---------- */
+  const gewaesserById = Object.fromEntries(GEWAESSER.map(g => [g.id, g]));
+  const faengeLaden = () => store.get('faenge', []);
+  const faengeSpeichern = l => store.set('faenge', l);
+  let fangVorlage = null;   // Vorbelegung, z. B. aus dem Fangcheck
+  let fangFilter = '';
+  let fotoNeu = null;       // { blob } eines frisch gewählten Fotos oder 'loeschen'
+
+  /* Fotos in IndexedDB (zu groß für localStorage) */
+  const fotoDb = (() => {
+    let db = null;
+    const oeffnen = () => db || (db = new Promise((ok, fail) => {
+      const r = indexedDB.open('angelbros', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('fotos');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => fail(r.error);
+    }));
+    const tx = (modus, fn) => oeffnen().then(d => new Promise((ok, fail) => {
+      const t = d.transaction('fotos', modus), st = t.objectStore('fotos');
+      const req = fn(st);
+      t.oncomplete = () => ok(req && req.result);
+      t.onerror = () => fail(t.error);
+    }));
+    return {
+      get: id => tx('readonly', s => s.get(id)),
+      put: (id, blob) => tx('readwrite', s => s.put(blob, id)),
+      del: id => tx('readwrite', s => s.delete(id)),
+    };
+  })();
+
+  /** Foto verkleinern (max. 1280 px, JPEG), damit der Speicher nicht vollläuft. */
+  function fotoVerkleinern(datei) {
+    return new Promise((ok, fail) => {
+      const img = new Image();
+      const url = URL.createObjectURL(datei);
+      img.onload = () => {
+        const s = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(b => (b ? ok(b) : fail(new Error('Foto konnte nicht verarbeitet werden'))), 'image/jpeg', 0.82);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('Foto konnte nicht gelesen werden')); };
+      img.src = url;
+    });
+  }
+
+  function fotosAnzeigen(root = $view) {
+    root.querySelectorAll('[data-fangfoto]').forEach(el => {
+      fotoDb.get(el.dataset.fangfoto).then(b => {
+        if (!b || !el.isConnected) return;
+        const img = new Image();
+        img.src = URL.createObjectURL(b);
+        img.alt = 'Fangfoto';
+        img.onload = () => URL.revokeObjectURL(img.src);
+        el.innerHTML = ''; el.appendChild(img); el.classList.add('hat');
+      }).catch(() => {});
+    });
+  }
+
+  const jetztLokal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+  const datumKurz = z => z.slice(8, 10) + '.' + z.slice(5, 7) + '.' + z.slice(0, 4) + ', ' + z.slice(11, 16) + ' Uhr';
+  const gewichtText = g => (g >= 1000 ? (g / 1000).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' kg' : g + ' g');
+  const fangName = f => FANGBUCH.artName(f, fischById);
+
+  function fangKarte(f) {
+    const fisch = fischById[f.art];
+    const ort = FANGBUCH.gewaesserName(f, gewaesserById);
+    return `<a class="fang" href="#fangbuch/${encodeURIComponent(f.id)}">
+      <div class="fangfoto"${f.foto ? ` data-fangfoto="${esc(f.id)}"` : ''}>${fisch ? fischBild(fisch, 'sm') : '<span>🐟</span>'}</div>
+      <div class="fang-main">
+        <div class="sz-head"><b>${esc(fangName(f))}</b><span class="badge ${f.entnommen ? '' : 'gruen'}">${f.entnommen ? 'entnommen' : 'zurückgesetzt'}</span></div>
+        <div class="sz-facts">${f.laenge ? `<span>📏 ${String(f.laenge).replace('.', ',')} cm</span>` : ''}${f.gewicht ? `<span>⚖️ ${gewichtText(f.gewicht)}</span>` : ''}</div>
+        <div class="small muted">${esc(datumKurz(f.zeit))}${ort ? ' · ' + esc(ort) : ''}</div>
+      </div>
+    </a>`;
+  }
+
+  function fangbuchListe() {
+    const alle = faengeLaden();
+    const liste = fangFilter ? alle.filter(f => fangName(f) === fangFilter) : alle;
+    const st = FANGBUCH.statistik(liste, fischById);
+    const artenAlle = FANGBUCH.statistik(alle, fischById).arten;
+    return `
+      <a class="btn primary wide" href="#fangbuch/neu">＋ Fang eintragen</a>
+      ${alle.length ? `
+      <section class="card stats">
+        <div><span>Fänge</span><b>${st.anzahl}</b></div>
+        <div><span>Arten</span><b>${st.arten.length}</b></div>
+        <div><span>Entnommen</span><b>${st.entnommen}</b></div>
+        <div><span>Größter</span><b>${st.groesster ? String(st.groesster.laenge).replace('.', ',') + ' cm' : '–'}</b></div>
+        ${st.groesster ? `<p class="small muted">Größter Fisch: ${esc(fangName(st.groesster))} am ${esc(datumKurz(st.groesster.zeit).slice(0, 10))}</p>` : ''}
+      </section>
+      <div class="chips filter">
+        <a class="chip ${fangFilter ? '' : 'on'}" href="#fangbuch" data-filter="">Alle</a>
+        ${artenAlle.map(([name, n]) => `<a class="chip ${fangFilter === name ? 'on' : ''}" href="#fangbuch" data-filter="${esc(name)}">${esc(name)} <small>${n}</small></a>`).join('')}
+      </div>
+      ${FANGBUCH.nachMonat(liste).map(g => `<h3 class="group">${esc(g.titel)} <small>(${g.faenge.length})</small></h3>${g.faenge.map(fangKarte).join('')}`).join('')}
+      <section class="card">
+        <h3>Auswertung & Sicherung</h3>
+        <div class="row wrap">
+          <a class="btn sm" href="#fangbuch/auswertung">📋 Jahresauswertung (Fangliste)</a>
+          <button class="btn sm" id="fb-csv">⬇︎ Als Tabelle (CSV)</button>
+          <button class="btn sm" id="fb-backup">💾 Sicherung speichern</button>
+          <label class="btn sm">📂 Sicherung laden<input type="file" id="fb-import" accept="application/json,.json" hidden></label>
+        </div>
+        <p class="small muted">Dein Fangbuch ist nur auf diesem Gerät gespeichert. Speichere ab und zu eine Sicherung, z. B. in deiner Cloud.</p>
+      </section>` : `
+      <section class="card center empty">
+        <p style="font-size:3rem;margin:0">🎣</p>
+        <h3>Noch keine Fänge</h3>
+        <p class="muted">Trag deinen ersten Fang ein – mit Foto, Länge, Gewässer und Köder. Daraus entsteht deine Statistik und die Fangliste fürs Jahresende.</p>
+        <label class="btn sm">📂 Sicherung laden<input type="file" id="fb-import" accept="application/json,.json" hidden></label>
+      </section>`}`;
+  }
+
+  function fangDetail(f) {
+    const fisch = fischById[f.art];
+    const ort = FANGBUCH.gewaesserName(f, gewaesserById);
+    return `
+      ${f.foto ? `<div class="fangfoto big" data-fangfoto="${esc(f.id)}"></div>` : fisch ? `<section class="detail-hero">${fischBild(fisch, 'big')}</section>` : ''}
+      <section class="card">
+        <h2>${esc(fangName(f))}</h2>
+        <p class="muted">${esc(datumKurz(f.zeit))}</p>
+        <div class="facts">
+          <div><span>Länge</span><b>${f.laenge ? String(f.laenge).replace('.', ',') + ' cm' : '–'}</b></div>
+          <div><span>Gewicht</span><b>${f.gewicht ? gewichtText(f.gewicht) : '–'}</b></div>
+          <div><span>Verbleib</span><b>${f.entnommen ? 'entnommen' : 'zurückgesetzt'}</b></div>
+        </div>
+        <dl class="dl" style="margin-top:12px">
+          ${ort ? `<dt>Gewässer</dt><dd>${esc(ort)}</dd>` : ''}
+          ${f.koeder ? `<dt>Köder</dt><dd>${esc(f.koeder)}</dd>` : ''}
+          ${f.methode ? `<dt>Methode</dt><dd>${esc(f.methode)}</dd>` : ''}
+          ${f.notiz ? `<dt>Notiz</dt><dd>${esc(f.notiz)}</dd>` : ''}
+          ${f.lat ? `<dt>Ort</dt><dd>${extLink(route(f.lat, f.lon), '🧭 auf der Karte öffnen', 'small')}</dd>` : ''}
+        </dl>
+        <div class="row">
+          <a class="btn" href="#fangbuch/${encodeURIComponent(f.id)}/bearbeiten">✏️ Bearbeiten</a>
+          ${fisch ? `<a class="btn" href="#fische/${fisch.id}">Steckbrief</a>` : ''}
+          <button class="btn danger" id="fb-loeschen">Löschen</button>
+        </div>
+      </section>`;
+  }
+
+  function fangFormular(f) {
+    const neu = !f;
+    f = f || { zeit: jetztLokal(), art: '', entnommen: false, ...(fangVorlage || {}) };
+    const sel = (a, b) => (a === b ? 'selected' : '');
+    return `
+      <form id="fb-form" class="card form" novalidate>
+        <h2>${neu ? 'Neuer Fang' : 'Fang bearbeiten'}</h2>
+        <label class="foto-wahl">
+          <div class="fangfoto big"${f.foto && !neu ? ` data-fangfoto="${esc(f.id)}"` : ''}><span>📷 Foto aufnehmen oder auswählen</span></div>
+          <input type="file" id="fb-foto" accept="image/*" capture="environment" hidden>
+        </label>
+        ${f.foto && !neu ? '<button type="button" class="btn sm" id="fb-foto-weg">Foto entfernen</button>' : ''}
+        <label>Fischart *
+          <select id="fb-art" required>
+            <option value="">– bitte wählen –</option>
+            ${FISCHE.map(x => `<option value="${x.id}" ${sel(x.id, f.art)}>${esc(x.name)}</option>`).join('')}
+            <option value="andere" ${sel('andere', f.art)}>Andere Art …</option>
+          </select>
+        </label>
+        <label id="fb-arttext-wrap" ${f.art === 'andere' ? '' : 'hidden'}>Welche Art?
+          <input id="fb-arttext" type="text" maxlength="60" value="${esc(f.artText || '')}" placeholder="z. B. Kaulbarsch">
+        </label>
+        <div class="two">
+          <label>Länge (cm)<input id="fb-laenge" type="number" inputmode="decimal" min="1" max="400" step="0.5" value="${f.laenge ?? ''}"></label>
+          <label>Gewicht (g)<input id="fb-gewicht" type="number" inputmode="numeric" min="1" step="1" value="${f.gewicht ?? ''}" placeholder="z. B. 1800"></label>
+        </div>
+        <div id="fb-check" aria-live="polite"></div>
+        <label>Datum & Uhrzeit *<input id="fb-zeit" type="datetime-local" value="${esc(f.zeit)}" required></label>
+        <label>Gewässer
+          <select id="fb-gewaesser">
+            <option value="">– anderes / keins –</option>
+            ${GEWAESSER.map(g => `<option value="${g.id}" ${sel(g.id, f.gewaesser)}>${esc(g.name)}</option>`).join('')}
+          </select>
+        </label>
+        <label id="fb-gtext-wrap" ${f.gewaesser ? 'hidden' : ''}>Gewässername<input id="fb-gtext" type="text" maxlength="80" value="${esc(f.gewaesserText || '')}" placeholder="z. B. Vereinsweiher Moosach"></label>
+        <div class="row"><button type="button" class="btn sm" id="fb-gps">📍 Standort übernehmen</button><span class="small muted" id="fb-gps-info">${f.lat ? 'Standort gespeichert' : ''}</span></div>
+        <div class="two">
+          <label>Köder<input id="fb-koeder" type="text" maxlength="60" value="${esc(f.koeder || '')}" placeholder="z. B. Gummifisch 10 cm" list="fb-koeder-liste"></label>
+          <label>Methode
+            <select id="fb-methode">
+              ${['', 'Spinnfischen', 'Posenangeln', 'Grundangeln', 'Feederangeln', 'Fliegenfischen', 'Stippe', 'Schleppangeln', 'Hegene', 'Sonstiges'].map(m => `<option value="${m}" ${sel(m, f.methode || '')}>${m || '–'}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <datalist id="fb-koeder-liste">${[...new Set(faengeLaden().map(x => x.koeder).filter(Boolean))].map(k => `<option value="${esc(k)}">`).join('')}</datalist>
+        <fieldset class="verbleib">
+          <legend>Verbleib</legend>
+          <label><input type="radio" name="fb-verbleib" value="0" ${f.entnommen ? '' : 'checked'}> zurückgesetzt</label>
+          <label><input type="radio" name="fb-verbleib" value="1" ${f.entnommen ? 'checked' : ''}> entnommen</label>
+        </fieldset>
+        <label>Notiz<textarea id="fb-notiz" rows="3" maxlength="1000" placeholder="Wetter, Wassertiefe, Biss-Situation …">${esc(f.notiz || '')}</textarea></label>
+        <div id="fb-fehler" aria-live="assertive"></div>
+        <div class="row">
+          <a class="btn" href="${neu ? '#fangbuch' : '#fangbuch/' + encodeURIComponent(f.id)}">Abbrechen</a>
+          <button class="btn primary" type="submit">${neu ? 'Fang speichern' : 'Änderungen speichern'}</button>
+        </div>
+      </form>`;
+  }
+
+  function fangAuswertung() {
+    const alle = faengeLaden();
+    const jahre = FANGBUCH.jahre(alle);
+    const jahr = +(store.get('fbJahr', null) || jahre[0] || heute().getFullYear());
+    const tab = FANGBUCH.jahresauswertung(alle, jahr, fischById, gewaesserById);
+    return `
+      <section class="card">
+        <h2>Jahresauswertung ${jahr}</h2>
+        ${jahre.length > 1 ? `<div class="seg">${jahre.map(j => `<a href="#fangbuch/auswertung" data-jahr="${j}" class="${j === jahr ? 'on' : ''}">${j}</a>`).join('')}</div>` : ''}
+        <p class="small muted">Entnommene Fische nach Gewässer und Art – so wie es viele Erlaubnisscheine für die Fangliste am Jahresende verlangen. Zurückgesetzte Fische zählen nicht.</p>
+        ${tab.length ? tab.map(g => `
+          <h3 class="group">${esc(g.gewaesser)}</h3>
+          <table class="tbl"><thead><tr><th>Art</th><th>Stück</th><th>Gewicht</th></tr></thead><tbody>
+          ${g.arten.map(a => `<tr><td>${esc(a.art)}</td><td>${a.stueck}</td><td>${a.gewicht ? gewichtText(a.gewicht) : '–'}${a.ohneGewicht && a.gewicht ? ` <small class="muted">(${a.ohneGewicht}× ohne)</small>` : ''}</td></tr>`).join('')}
+          </tbody></table>`).join('') : '<p class="muted">In diesem Jahr wurden keine Fische entnommen.</p>'}
+        <div class="row"><button class="btn sm" id="fb-drucken">🖨 Drucken / als PDF</button></div>
+      </section>`;
+  }
+
+  views.fangbuch = (param) => {
+    if (!param) return fangbuchListe();
+    if (param === 'neu') return fangFormular(null);
+    if (param === 'auswertung') return fangAuswertung();
+    const [id, aktion] = param.split('/');
+    const f = faengeLaden().find(x => x.id === id);
+    if (!f) return '<p class="muted center">Dieser Fang existiert nicht mehr.</p><p class="center"><a class="btn" href="#fangbuch">Zum Fangbuch</a></p>';
+    return aktion === 'bearbeiten' ? fangFormular(f) : fangDetail(f);
+  };
+
+  function herunterladen(name, inhalt, typ) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([inhalt], { type: typ }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const blobZuDataUrl = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
+  const dataUrlZuBlob = u => fetch(u).then(r => r.blob());
+
+  views.fangbuch.after = (param) => {
+    fotosAnzeigen();
+    const datum = new Date().toISOString().slice(0, 10);
+    document.querySelectorAll('[data-filter]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); fangFilter = a.dataset.filter; render(); }));
+    document.querySelectorAll('[data-jahr]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); store.set('fbJahr', +a.dataset.jahr); render(); }));
+    const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+    on('fb-drucken', 'click', () => window.print());
+    on('fb-csv', 'click', () => herunterladen(`fangbuch-${datum}.csv`, FANGBUCH.csv(faengeLaden(), fischById, gewaesserById), 'text/csv;charset=utf-8'));
+    on('fb-backup', 'click', async () => {
+      const faenge = faengeLaden(), fotos = {};
+      for (const f of faenge.filter(x => x.foto)) { const b = await fotoDb.get(f.id).catch(() => null); if (b) fotos[f.id] = await blobZuDataUrl(b); }
+      herunterladen(`angelbros-sicherung-${datum}.json`, JSON.stringify({ app: "Angel Bro's", version: 1, erstellt: new Date().toISOString(), faenge, fotos }), 'application/json');
+    });
+    on('fb-import', 'change', async e => {
+      const datei = e.target.files[0];
+      if (!datei) return;
+      try {
+        const daten = JSON.parse(await datei.text());
+        const r = FANGBUCH.importieren(faengeLaden(), daten);
+        const fotos = (daten && daten.fotos) || {};
+        for (const f of r.faenge) {
+          if (!f.foto && typeof fotos[f.id] === 'string' && fotos[f.id].startsWith('data:image/')) {
+            await fotoDb.put(f.id, await dataUrlZuBlob(fotos[f.id])); f.foto = true;
+          }
+        }
+        faengeSpeichern(r.faenge);
+        alert(r.neu ? `${r.neu} Fänge wiederhergestellt.` : 'Keine neuen Fänge in der Sicherung gefunden.');
+        render();
+      } catch (err) { alert('Die Datei konnte nicht gelesen werden: ' + err.message); }
+    });
+
+    const [id] = (param || '').split('/');
+    on('fb-loeschen', 'click', () => {
+      if (!confirm('Diesen Fang wirklich löschen?')) return;
+      faengeSpeichern(faengeLaden().filter(f => f.id !== id));
+      fotoDb.del(id).catch(() => {});
+      location.hash = 'fangbuch';
+    });
+
+    const form = document.getElementById('fb-form');
+    if (!form) return;
+    fotoNeu = null;
+    const bisher = faengeLaden().find(f => f.id === id) || null;
+    let lat = bisher ? bisher.lat : (fangVorlage && fangVorlage.lat) || null, lon = bisher ? bisher.lon : (fangVorlage && fangVorlage.lon) || null;
+    fangVorlage = null;
+    const $ = i => document.getElementById(i);
+    const zahl = v => (v === '' ? null : parseFloat(String(v).replace(',', '.')));
+    const lesen = () => ({
+      art: $('fb-art').value, artText: $('fb-arttext').value.trim(), laenge: zahl($('fb-laenge').value), gewicht: zahl($('fb-gewicht').value),
+      zeit: $('fb-zeit').value, gewaesser: $('fb-gewaesser').value, gewaesserText: $('fb-gewaesser').value ? '' : $('fb-gtext').value.trim(),
+      koeder: $('fb-koeder').value.trim(), methode: $('fb-methode').value, entnommen: form.querySelector('[name=fb-verbleib]:checked').value === '1',
+      notiz: $('fb-notiz').value.trim(), lat, lon,
+    });
+    const check = () => {
+      const r = FANGBUCH.pruefen(lesen(), fischById, L_.istGeschont);
+      $('fb-check').innerHTML = r.warnungen.map(w => `<div class="result no small">⚠︎ ${esc(w)}</div>`).join('');
+      return r;
+    };
+    ['fb-art', 'fb-laenge', 'fb-zeit'].forEach(i => $(i).addEventListener('input', check));
+    form.querySelectorAll('[name=fb-verbleib]').forEach(r => r.addEventListener('change', check));
+    $('fb-art').addEventListener('change', () => { $('fb-arttext-wrap').hidden = $('fb-art').value !== 'andere'; });
+    $('fb-gewaesser').addEventListener('change', () => { $('fb-gtext-wrap').hidden = !!$('fb-gewaesser').value; });
+    $('fb-gps').addEventListener('click', () => {
+      if (!navigator.geolocation) return;
+      $('fb-gps-info').textContent = 'Suche Standort …';
+      navigator.geolocation.getCurrentPosition(p => {
+        lat = p.coords.latitude; lon = p.coords.longitude;
+        // Nächstes bekanntes Gewässer (bis ca. 5 km) vorschlagen
+        const km = g => Math.hypot((g.lat - lat) * 111, (g.lon - lon) * 111 * Math.cos(lat * Math.PI / 180));
+        const nah = GEWAESSER.map(g => ({ g, d: km(g) })).sort((a, b) => a.d - b.d)[0];
+        if (nah && nah.d < 5 && !$('fb-gewaesser').value && !$('fb-gtext').value) { $('fb-gewaesser').value = nah.g.id; $('fb-gtext-wrap').hidden = true; }
+        $('fb-gps-info').textContent = 'Standort gespeichert' + (nah && nah.d < 5 ? ` (nahe ${nah.g.name})` : '');
+      }, () => { $('fb-gps-info').textContent = 'Standort nicht verfügbar'; }, { enableHighAccuracy: true, timeout: 10000 });
+    });
+    $('fb-foto').addEventListener('change', async e => {
+      const d = e.target.files[0];
+      if (!d) return;
+      try {
+        const blob = await fotoVerkleinern(d);
+        fotoNeu = { blob };
+        const box = form.querySelector('.fangfoto');
+        const img = new Image(); img.src = URL.createObjectURL(blob);
+        box.innerHTML = ''; box.appendChild(img); box.classList.add('hat');
+      } catch (err) { alert(err.message); }
+    });
+    on('fb-foto-weg', 'click', e => {
+      fotoNeu = 'loeschen';
+      const box = form.querySelector('.fangfoto');
+      box.classList.remove('hat'); box.innerHTML = '<span>📷 Foto aufnehmen oder auswählen</span>';
+      e.target.remove();
+    });
+    check();
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const daten = lesen();
+      const r = check();
+      if (r.fehler.length) { $('fb-fehler').innerHTML = r.fehler.map(x => `<div class="result no">${esc(x)}</div>`).join(''); return; }
+      if (r.warnungen.length && !confirm(r.warnungen.join('\n') + '\n\nTrotzdem als „entnommen“ speichern?')) return;
+      const fid = bisher ? bisher.id : FANGBUCH.neueId();
+      let foto = bisher ? !!bisher.foto : false;
+      try {
+        if (fotoNeu && fotoNeu.blob) { await fotoDb.put(fid, fotoNeu.blob); foto = true; }
+        if (fotoNeu === 'loeschen') { await fotoDb.del(fid); foto = false; }
+      } catch { alert('Das Foto konnte nicht gespeichert werden – der Fang wird ohne Foto gespeichert.'); }
+      const eintrag = { ...daten, id: fid, foto };
+      const liste = faengeLaden().filter(f => f.id !== fid);
+      liste.push(eintrag);
+      faengeSpeichern(liste);
+      location.hash = 'fangbuch/' + encodeURIComponent(fid);
+    });
+  };
+
+  /* ---------- Mehr ---------- */
+  views.mehr = () => `
+    <div class="cards">
+      <a class="card link mehr" href="#knoten"><span>🪢</span><div><b>Angelknoten</b><p class="small muted">${KNOTEN.length} Knoten mit Zeichnung, Schritt für Schritt</p></div></a>
+      <a class="card link mehr" href="#ausruestung"><span>🎒</span><div><b>Ausrüstung</b><p class="small muted">Angel-Sets nach Methode und Packliste</p></div></a>
+      <a class="card link mehr" href="#quiz"><span>📝</span><div><b>Prüfungstraining</b><p class="small muted">Quiz zu Schonzeiten, Schonmaßen und Arten</p></div></a>
+      <a class="card link mehr" href="#start"><span>📚</span><div><b>Grundwissen Bayern</b><p class="small muted">Fischereischein, Erlaubnisschein, waidgerechtes Töten – auf der Startseite</p></div></a>
+    </div>`;
+
   /* ---------- Router ---------- */
-  const TITEL = { start: "Angel Bro's", schonzeiten: 'Schonzeiten Bayern', fische: 'Fischlexikon', knoten: 'Angelknoten', ausruestung: 'Ausrüstung', karte: 'Gewässerkarte', quiz: 'Prüfungstraining', beissindex: 'Beißindex' };
+  const TITEL = { start: "Angel Bro's", schonzeiten: 'Schonzeiten Bayern', fische: 'Fischlexikon', knoten: 'Angelknoten', ausruestung: 'Ausrüstung', karte: 'Gewässerkarte', quiz: 'Prüfungstraining', beissindex: 'Beißindex', fangbuch: 'Fangbuch', mehr: 'Mehr' };
+  const UNTER_MEHR = ['knoten', 'ausruestung', 'quiz'];
 
   function render() {
-    const [tab, param] = (location.hash.slice(1) || 'start').split('/');
+    const [tab, ...rest] = (location.hash.slice(1) || 'start').split('/');
+    const param = rest.length ? rest.map(decodeURIComponent).join('/') : undefined;
     const v = views[tab] || views.start;
     const name = views[tab] ? tab : 'start';
     if (name !== 'quiz' && quiz && quiz.i >= quiz.fragen.length) quiz = null;
-    $view.innerHTML = v(param ? decodeURIComponent(param) : undefined);
+    $view.innerHTML = v(param);
     $title.textContent = TITEL[name];
-    $back.hidden = !(param && ['fische', 'knoten', 'ausruestung'].includes(name)) && name !== 'quiz';
-    document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (name === 'quiz' && a.dataset.tab === 'start')));
+    $back.hidden = !(param && ['fische', 'knoten', 'ausruestung', 'fangbuch'].includes(name)) && !UNTER_MEHR.includes(name);
+    document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (UNTER_MEHR.includes(name) && a.dataset.tab === 'mehr')));
     if (v.after) v.after(param);
     fotosEinsetzen();
   }
@@ -789,7 +1161,7 @@
   });
   $back.addEventListener('click', () => {
     const tab = (location.hash.slice(1) || 'start').split('/')[0];
-    if (history.length > 1) history.back(); else location.hash = tab === 'quiz' ? 'start' : tab;
+    if (history.length > 1) history.back(); else location.hash = tab;
   });
   render();
 
