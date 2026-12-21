@@ -1,7 +1,7 @@
 /* Angel Bro's – Service Worker: installierbar und offline nutzbar (Kartenkacheln brauchen Internet). */
 'use strict';
 
-const VERSION = 'angeln-v5';
+const VERSION = 'angeln-v6';
 const BILDER = 'angeln-bilder'; // Fischfotos von Wikimedia – bleiben über Versionen erhalten
 const CORE = [
   './', 'index.html', 'style.css', 'app.js', 'logic.js', 'beissindex.js', 'fangbuch.js', 'wetter.js',

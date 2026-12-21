@@ -16,12 +16,13 @@
   --tabh: 64px;
   color-scheme: light dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1713; --card: #16231d; --ink: #e6efe9; --muted: #95a89d; --line: #26372e;
-    --brand: #0a241b; --brand2: #3fae86; --red-bg: #3a1c1a; --green-bg: #15331f; --red: #ff7b6e; --green: #5fd193;
-  }
+/* Dunkelmodus: html[data-theme="dunkel"] wird von der App gesetzt (Automatisch / Hell / Dunkel) */
+html[data-theme="dunkel"] {
+  --bg: #0d1713; --card: #16231d; --ink: #e6efe9; --muted: #95a89d; --line: #26372e;
+  --brand: #0a241b; --brand2: #3fae86; --red-bg: #3a1c1a; --green-bg: #15331f; --red: #ff7b6e; --green: #5fd193;
+  color-scheme: dark;
 }
+html[data-theme="hell"] { color-scheme: light; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -152,7 +153,7 @@ h3.group { margin: 16px 2px 8px; font-size: 1rem; color: var(--muted); text-tran
 .facts .months, .facts p { grid-column: 1 / -1; margin: 0; }
 .facts3 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
 .note { background: #fff6e6; color: #7a4d00; border-radius: 10px; padding: 8px 10px; font-size: .88rem; }
-@media (prefers-color-scheme: dark) { .note { background: #3a2b10; color: #ffd28a; } }
+html[data-theme="dunkel"] .note { background: #3a2b10; color: #ffd28a; }
 .dl { display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; margin: 0; }
 .dl dt { font-weight: 700; color: var(--muted); font-size: .85rem; padding-top: 1px; }
 .dl dd { margin: 0; }
@@ -309,7 +310,8 @@ fieldset.verbleib input { width: 20px; height: 20px; accent-color: var(--brand2)
 .hw.rot { background: var(--red-bg); color: var(--red); }
 .hw.gelb { background: #fff4d6; color: #7a5400; }
 .hw.blau { background: #e3f0fb; color: #1d5f99; }
-@media (prefers-color-scheme: dark) { .hw.gelb { background: #3a2f10; color: #ffd98a; } .hw.blau { background: #142b40; color: #9fd0ff; } }
+html[data-theme="dunkel"] .hw.gelb { background: #3a2f10; color: #ffd98a; }
+html[data-theme="dunkel"] .hw.blau { background: #142b40; color: #9fd0ff; }
 .hscroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
 .hcell { flex: none; width: 62px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--bg); border-radius: 12px; padding: 8px 2px; scroll-snap-align: start; }
 .hcell.now { outline: 2px solid var(--brand2); }
@@ -330,3 +332,19 @@ fieldset.verbleib input { width: 20px; height: 20px; accent-color: var(--brand2)
 .druck .jetzt { stroke: var(--muted); stroke-dasharray: 3 3; }
 .druck text { font-size: 9px; fill: var(--muted); }
 .wlink { text-decoration: none; margin-left: 4px; }
+
+/* Dunkelmodus – Ergänzungen */
+html[data-theme="dunkel"] .badge.s0 { background: #26332c; color: #a9b7af; }
+html[data-theme="dunkel"] .badge.s1 { background: #3d2c10; color: #f3c26e; }
+html[data-theme="dunkel"] .badge.s2 { background: #3a3510; color: #eedc7a; }
+html[data-theme="dunkel"] .badge.s3 { background: #1d3a1a; color: #9fdc8c; }
+html[data-theme="dunkel"] .legend { background: rgba(22,35,29,.92); color: var(--ink); }
+html[data-theme="dunkel"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
+html[data-theme="dunkel"] #map { background: #1b2a33; }
+html[data-theme="dunkel"] .leaflet-popup-content-wrapper, html[data-theme="dunkel"] .leaflet-popup-tip { background: var(--card); color: var(--ink); }
+html[data-theme="dunkel"] .leaflet-popup-content .btn { color: var(--ink); background: var(--bg); border-color: var(--line); }
+html[data-theme="dunkel"] .leaflet-bar a { background: var(--card); color: var(--ink); border-color: var(--line); }
+html[data-theme="dunkel"] .leaflet-control-attribution { background: rgba(22,35,29,.8); color: var(--muted); }
+html[data-theme="dunkel"] .leaflet-control-attribution a { color: var(--brand2); }
+html[data-theme="dunkel"] .quizcard { background: linear-gradient(135deg, var(--card), #15331f); }
+.theme-btn { width: 36px; height: 36px; padding: 0 !important; font-size: 1.1rem !important; display: grid; place-items: center; }
