@@ -297,3 +297,36 @@ fieldset.verbleib input { width: 20px; height: 20px; accent-color: var(--brand2)
   body { padding: 0; background: #fff; }
   .card { box-shadow: none; border: 0; }
 }
+
+/* Wetter */
+#w-ort { width: 100%; }
+.wnow { display: flex; gap: 14px; align-items: center; margin: 14px 0 4px; }
+.wicon { font-size: 3.6rem; line-height: 1; }
+.wtemp { font-size: 2.6rem; font-weight: 800; line-height: 1; }
+.wx small { display: block; font-size: .7rem; color: var(--muted); }
+.hinweise { padding: 10px; }
+.hw { border-radius: 10px; padding: 9px 11px; margin: 4px 0; font-size: .9rem; font-weight: 600; }
+.hw.rot { background: var(--red-bg); color: var(--red); }
+.hw.gelb { background: #fff4d6; color: #7a5400; }
+.hw.blau { background: #e3f0fb; color: #1d5f99; }
+@media (prefers-color-scheme: dark) { .hw.gelb { background: #3a2f10; color: #ffd98a; } .hw.blau { background: #142b40; color: #9fd0ff; } }
+.hscroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.hcell { flex: none; width: 62px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--bg); border-radius: 12px; padding: 8px 2px; scroll-snap-align: start; }
+.hcell.now { outline: 2px solid var(--brand2); }
+.hicon, .dicon { font-size: 1.4rem; }
+.rain { color: var(--water); font-weight: 600; white-space: nowrap; }
+.drow { display: grid; grid-template-columns: 70px 28px 54px 28px 1fr 30px; align-items: center; gap: 4px 6px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.drow:last-of-type { border-bottom: 0; }
+.dname { font-size: .9rem; }
+.tmin { color: var(--muted); text-align: right; }
+.tmax { font-weight: 700; }
+.tbar { position: relative; height: 6px; background: var(--line); border-radius: 99px; }
+.tbar i { position: absolute; top: 0; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #5aa9e6, #f2a23a); }
+.dwind { grid-column: 2 / -1; }
+.boe { color: var(--red); }
+.druck { width: 100%; height: auto; }
+.druck .linie { stroke: var(--brand2); stroke-width: 2.4; }
+.druck .zukunft { fill: var(--bg); }
+.druck .jetzt { stroke: var(--muted); stroke-dasharray: 3 3; }
+.druck text { font-size: 9px; fill: var(--muted); }
+.wlink { text-decoration: none; margin-left: 4px; }
