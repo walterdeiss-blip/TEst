@@ -163,6 +163,11 @@
         <p class="small muted">Zusätzlich ganzjährig geschont: ${GANZJAEHRIG.map(g => esc(g.name)).join(', ')}.</p>
       </section>
 
+      <section class="card">
+        <h3>🎣 Beißindex heute</h3>
+        <div id="start-beiss"><p class="small muted">Wird geladen …</p></div>
+      </section>
+
       ${bald.length ? `<section class="card">
         <h3>Demnächst</h3>
         <ul class="list">${bald.map(({ f, w }) => `<li><a href="#fische/${f.id}">${esc(f.name)}</a>
@@ -195,6 +200,7 @@
       <p class="disclaimer">Alle Angaben ohne Gewähr. Stand: ${esc(RECHTSSTAND)}. Verbindlich ist die amtliche Fassung auf gesetze-bayern.de sowie die Bestimmungen deines Erlaubnisscheins.</p>`;
   };
   views.start.after = () => {
+    beissVorschau(document.getElementById('start-beiss'));
     document.getElementById('fangcheck').addEventListener('submit', e => {
       e.preventDefault();
       const f = fischById[document.getElementById('fc-fisch').value];
@@ -247,6 +253,7 @@
           </a>`).join('')}</div>`).join('')}`;
   };
   views.fische.after = (id) => {
+    if (id && fischById[id]) beissVorschau(document.getElementById('fisch-beiss'), id);
     if (id && fischById[id] && !bilder[id]) ladeBild(id).then(() => { const c = document.getElementById('credit'); if (c) c.innerHTML = bildNachweis(fischById[id]); });
     const s = document.getElementById('fsuche');
     if (!s) return;
@@ -286,6 +293,7 @@
           <dt>Größe</dt><dd>${esc(f.groesse)}</dd>
         </dl>
       </section>
+      <div id="fisch-beiss" class="card slim"></div>
       <section class="card set">
         <h3>🎣 Angel-Set für ${esc(f.name)}</h3>
         <p><b>${esc(f.set.methode)}</b></p>
@@ -584,8 +592,181 @@
     }, 60);
   };
 
+  /* ---------- Beißindex ---------- */
+  const ORT_STANDARD = { name: 'München', lat: 48.137, lon: 11.575 };
+  const beissState = { tag: 0 };
+  let wetterAnfrage = null;
+
+  const ortAktuell = () => store.get('beissOrt', ORT_STANDARD);
+  const wetterSchluessel = o => o.lat.toFixed(2) + ',' + o.lon.toFixed(2);
+
+  /** Wetter für den Ort: aus dem Speicher (max. 1 h alt), sonst von Open-Meteo. Offline: letzter Stand. */
+  function wetterLaden(ort, erzwingen = false) {
+    const cache = store.get('wetter', null);
+    const passend = cache && cache.key === wetterSchluessel(ort);
+    if (passend && !erzwingen && Date.now() - cache.zeit < 3600000) return Promise.resolve({ w: cache.daten, zeit: cache.zeit });
+    if (wetterAnfrage) return wetterAnfrage;
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + ort.lat.toFixed(3) + '&longitude=' + ort.lon.toFixed(3) +
+      '&hourly=temperature_2m,surface_pressure,cloud_cover,wind_speed_10m,precipitation&daily=sunrise,sunset' +
+      '&past_days=7&forecast_days=3&timezone=Europe%2FBerlin&wind_speed_unit=ms';
+    wetterAnfrage = fetch(url)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(j => {
+        const daten = BEISS.wetterAusOpenMeteo(j);
+        store.set('wetter', { key: wetterSchluessel(ort), zeit: Date.now(), daten });
+        return { w: daten, zeit: Date.now() };
+      })
+      .catch(e => { if (passend) return { w: cache.daten, zeit: cache.zeit, alt: true }; throw e; })
+      .finally(() => { wetterAnfrage = null; });
+    return wetterAnfrage;
+  }
+
+  /** Tag-Index (0 = heute) im Wetter finden – auch wenn der Speicherstand von gestern ist. */
+  function tagNrFuer(w, versatz) {
+    const d = heute(); d.setDate(d.getDate() + versatz);
+    const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return w.tage.findIndex(t => t.datum === iso);
+  }
+
+  function alleIndizes(w, nr) {
+    const wasserGeschaetzt = BEISS.wasserSchaetzen(w, w.tage[nr].datum);
+    const wasser = store.get('wasserManuell', null) ?? wasserGeschaetzt;
+    const tagDatum = new Date(w.tage[nr].datum + 'T12:00:00');
+    const liste = FISCHE.map(f => ({ f, p: BEISSPROFIL[f.id], r: BEISS.tag(BEISSPROFIL[f.id], w, nr, wasser), geschont: L_.istGeschont(f, tagDatum) }))
+      .sort((a, b) => (a.geschont - b.geschont) || (b.r.wert - a.r.wert));
+    return { liste, wasser, wasserGeschaetzt };
+  }
+
+  const uhr = h => String(h % 24).padStart(2, '0');
+  const fenster = b => `${uhr(b.von)}–${uhr(b.bis)} Uhr`;
+
+  function stundenGrafik(werte, beste) {
+    const bars = werte.map((v, h) => {
+      const hh = Math.max(2, v * 0.5);
+      const cls = BEISS.stufe(v).cls;
+      return `<rect class="hb ${cls}${h >= beste.von && h < beste.bis ? ' best' : ''}" x="${h * 10 + 1}" y="${52 - hh}" width="8" height="${hh}" rx="2"/>`;
+    }).join('');
+    const ticks = [0, 6, 12, 18].map(h => `<text x="${h * 10 + 5}" y="64" text-anchor="middle">${h}</text>`).join('');
+    return `<svg class="hours" viewBox="0 0 240 66" role="img" aria-label="Beißindex im Tagesverlauf">${bars}${ticks}<text x="235" y="64" text-anchor="end">Uhr</text></svg>`;
+  }
+
+  views.beissindex = () => {
+    const ort = ortAktuell();
+    const optionen = GEWAESSER.map(g => `<option value="${g.id}" ${ort.id === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
+    return `
+      <section class="card">
+        <div class="row">
+          <select id="b-ort" aria-label="Ort">
+            <option value="">📍 ${esc(ort.id ? 'Gewässer wählen' : ort.name)}</option>
+            <option value="__gps">📍 Mein Standort</option>${optionen}
+          </select>
+        </div>
+        <div class="seg" role="tablist">${['Heute', 'Morgen', 'Übermorgen'].map((t, i) => `<a href="#beissindex" data-tag="${i}" class="${beissState.tag === i ? 'on' : ''}">${t}</a>`).join('')}</div>
+        <div id="b-wetter" aria-live="polite"><p class="muted center">Wetter wird geladen …</p></div>
+      </section>
+      <div id="b-liste"></div>
+      <p class="disclaimer">Der Beißindex beruht auf Faustregeln aus der Anglerpraxis (Wassertemperatur, Tageszeit, Luftdruck, Licht, Wind, Regen, Mond) – eine Orientierung, keine Garantie. Wetter: Open-Meteo.com</p>`;
+  };
+  views.beissindex.after = () => {
+    const sel = document.getElementById('b-ort');
+    sel.addEventListener('change', () => {
+      const v = sel.value;
+      if (v === '__gps') {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(p => {
+          store.set('beissOrt', { name: 'Mein Standort', lat: p.coords.latitude, lon: p.coords.longitude });
+          render();
+        }, () => { alert('Standort konnte nicht ermittelt werden.'); render(); }, { timeout: 10000 });
+        return;
+      }
+      const g = GEWAESSER.find(x => x.id === v);
+      if (g) { store.set('beissOrt', { id: g.id, name: g.name, lat: g.lat, lon: g.lon }); render(); }
+    });
+    document.querySelectorAll('[data-tag]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); beissState.tag = +a.dataset.tag; render(); }));
+    beissFuellen(ortAktuell());
+  };
+
+  async function beissFuellen(ort) {
+    const $w = document.getElementById('b-wetter'), $l = document.getElementById('b-liste');
+    let res;
+    try { res = await wetterLaden(ort); } catch {
+      if ($w) $w.innerHTML = '<p class="result no">Wetter konnte nicht geladen werden – besteht eine Internetverbindung?</p>';
+      return;
+    }
+    if (!$w || !$w.isConnected) return;
+    const w = res.w, nr = tagNrFuer(w, beissState.tag);
+    if (nr < 0) { $w.innerHTML = '<p class="muted">Für diesen Tag liegen keine Daten vor.</p>'; return; }
+    const { liste, wasser, wasserGeschaetzt } = alleIndizes(w, nr);
+    const t = w.tage[nr];
+    const i12 = w.zeit.findIndex(z => z.startsWith(t.datum)) + 12;
+    const dp = w.druck[i12] - w.druck[i12 - 12];
+    const mond = BEISS.mondphase(new Date(t.datum + 'T12:00:00'));
+    const hm = x => uhr(Math.floor(x)) + ':' + String(Math.round((x % 1) * 60)).padStart(2, '0');
+    const manuell = store.get('wasserManuell', null) !== null;
+    $w.innerHTML = `
+      <div class="wx">
+        <div><span>Luft</span><b>${Math.round(w.temp[i12])} °C</b></div>
+        <div><span>Wasser${manuell ? '' : ' (geschätzt)'}</span><b>~${wasser} °C</b></div>
+        <div><span>Luftdruck</span><b>${Math.round(w.druck[i12])} hPa ${dp < -0.5 ? '↘' : dp > 0.5 ? '↗' : '→'}</b></div>
+        <div><span>Wind</span><b>${Math.round(w.wind[i12])} m/s</b></div>
+        <div><span>Bewölkung</span><b>${Math.round(w.wolken[i12])} %</b></div>
+        <div><span>Mond</span><b>${mond.symbol} ${esc(mond.name)}</b></div>
+      </div>
+      <p class="small muted">${esc(ort.name)} · ☀️ ${hm(t.sonnenauf)}–${hm(t.sonnenunter)} Uhr${res.alt ? ' · ⚠︎ offline, letzter Stand' : ''}</p>
+      <details class="wasser"><summary>Wassertemperatur selbst gemessen?</summary>
+        <div class="row"><input type="number" id="b-wasser" min="0" max="35" step="0.5" inputmode="decimal" placeholder="z. B. ${wasserGeschaetzt}" value="${manuell ? wasser : ''}" aria-label="Wassertemperatur °C">
+        <button class="btn" id="b-wasser-ok">Übernehmen</button>${manuell ? '<button class="btn" id="b-wasser-weg">Schätzen</button>' : ''}</div>
+        <p class="small muted">Die Schätzung aus der Lufttemperatur ist grob – ein Thermometer im Wasser macht den Index deutlich genauer.</p>
+      </details>`;
+    const ok = document.getElementById('b-wasser-ok');
+    ok.addEventListener('click', () => { const v = parseFloat(document.getElementById('b-wasser').value); if (v >= 0 && v <= 35) { store.set('wasserManuell', v); render(); } });
+    const weg = document.getElementById('b-wasser-weg');
+    if (weg) weg.addEventListener('click', () => { store.set('wasserManuell', null); render(); });
+
+    $l.innerHTML = liste.map(({ f, p, r, geschont }) => {
+      const st = BEISS.stufe(r.wert);
+      const gr = r.faktoren ? BEISS.gruende(p, r.faktoren, wasser) : [];
+      return `<details class="bi${geschont ? ' geschont' : ''}">
+        <summary>
+          ${fischBild(f, 'sm')}
+          <div class="bi-main">
+            <div class="sz-head"><b>${esc(f.name)}</b>${geschont ? '<span class="badge rot">Schonzeit</span>' : `<span class="badge ${st.cls}">${st.text}</span>`}</div>
+            <div class="meter"><i class="${st.cls}" style="width:${r.wert}%"></i><span>${r.wert}</span></div>
+            <div class="small muted">Beste Zeit: ${fenster(r.beste)}</div>
+          </div>
+        </summary>
+        ${stundenGrafik(r.stunden, r.beste)}
+        <ul class="gruende">${gr.map(g => `<li>${esc(g)}</li>`).join('')}<li>Typisch aktiv: ${esc(BEISS.ZEITTEXT[p.zeit])}</li></ul>
+        ${geschont ? '<p class="note">Diese Art ist am gewählten Tag geschont – nicht gezielt befischen, Beifang sofort schonend zurücksetzen.</p>' : ''}
+        <a class="btn sm" href="#fische/${f.id}">Steckbrief & Angel-Set</a>
+      </details>`;
+    }).join('');
+    fotosEinsetzen($l);
+  }
+
+  /** Kurzvorschau für Startseite und Steckbrief (nur aus dem Speicher bzw. nach dem Laden). */
+  async function beissVorschau(el, fischId) {
+    if (!el) return;
+    try {
+      const { w } = await wetterLaden(ortAktuell());
+      const nr = tagNrFuer(w, 0);
+      if (nr < 0 || !el.isConnected) return;
+      const { liste } = alleIndizes(w, nr);
+      if (fischId) {
+        const e = liste.find(x => x.f.id === fischId);
+        const st = BEISS.stufe(e.r.wert);
+        el.innerHTML = `<a class="bi-kurz" href="#beissindex"><span class="badge ${st.cls}">${e.r.wert} · ${st.text}</span> Beißindex heute in ${esc(ortAktuell().name)}, beste Zeit ${fenster(e.r.beste)} ›</a>`;
+      } else {
+        const top = liste.filter(x => !x.geschont).slice(0, 3);
+        el.innerHTML = `<div class="top3">${top.map(({ f, r }) => { const st = BEISS.stufe(r.wert); return `<a href="#beissindex" class="t3">${fischBild(f, 'sm')}<b>${esc(f.name)}</b><span class="badge ${st.cls}">${r.wert}</span><small class="muted">${fenster(r.beste)}</small></a>`; }).join('')}</div>
+          <p class="small muted">${esc(ortAktuell().name)} · <a href="#beissindex">alle Fische ansehen ›</a></p>`;
+        fotosEinsetzen(el);
+      }
+    } catch { el.innerHTML = '<p class="small muted">Beißindex braucht einmalig eine Internetverbindung für die Wetterdaten.</p>'; }
+  }
+
   /* ---------- Router ---------- */
-  const TITEL = { start: "Angel Bro's", schonzeiten: 'Schonzeiten Bayern', fische: 'Fischlexikon', knoten: 'Angelknoten', ausruestung: 'Ausrüstung', karte: 'Gewässerkarte', quiz: 'Prüfungstraining' };
+  const TITEL = { start: "Angel Bro's", schonzeiten: 'Schonzeiten Bayern', fische: 'Fischlexikon', knoten: 'Angelknoten', ausruestung: 'Ausrüstung', karte: 'Gewässerkarte', quiz: 'Prüfungstraining', beissindex: 'Beißindex' };
 
   function render() {
     const [tab, param] = (location.hash.slice(1) || 'start').split('/');
