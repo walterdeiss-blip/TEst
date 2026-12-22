@@ -48,3 +48,11 @@ test('Adressen', () => {
   assert.match(P.stationenUrl(49, 12, 60), /latitude=49\.0000&longitude=12\.0000&radius=60&includeTimeseries=true&includeCurrentMeasurement=true/);
   assert.match(P.messungenUrl('a b', 'W', 3), /stations\/a%20b\/W\/measurements\.json\?start=P3D$/);
 });
+
+test('Wassertemperatur von Nachbarstation am selben Fluss', () => {
+  const ort = { lat: 49.02, lon: 12.1 };
+  const st = [station('EISERNE', 'DONAU', 49.021, 12.1, [reihe('W', 212)]), station('SCHWABELWEIS', 'DONAU', 49.023, 12.139, [reihe('W', 296), reihe('WT', 4.2, '', undefined, '°C')])];
+  const a = P.auswahl(st, ort, 'DONAU');
+  assert.equal(a.station.uuid, 'EISERNE'); assert.equal(a.tempStation.uuid, 'SCHWABELWEIS');
+  assert.equal(P.auswahl([st[1]], ort, 'DONAU').tempStation, undefined);
+});
