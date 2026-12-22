@@ -35,13 +35,21 @@ const PEGEL = (() => {
     const mit = (stationen || []).filter(s => typeof s.latitude === 'number' && typeof s.longitude === 'number')
       .map(s => ({ s, km: entfernung(ort.lat, ort.lon, s.latitude, s.longitude) }))
       .sort((a, b) => a.km - b.km);
+    const hatWT = x => (x.s.timeseries || []).some(t => t.shortname === 'WT');
+    const mitTemp = (r, kandidaten) => {
+      if (hatWT({ s: r.station })) return r;
+      const t = kandidaten.find(x => hatWT(x) && x.km <= 30);
+      return t ? { ...r, tempStation: t.s, tempKm: t.km } : r;
+    };
     if (fluss) {
       const namen = ALIAS[fluss] || [fluss];
-      const treffer = mit.find(x => x.km <= 60 && x.s.water && namen.some(n => norm(x.s.water.longname || x.s.water.shortname) === n || norm(x.s.water.shortname) === n));
-      if (treffer) return { station: treffer.s, km: treffer.km, passend: true };
+      const gleich = mit.filter(x => x.km <= 60 && x.s.water && namen.some(n => norm(x.s.water.longname || x.s.water.shortname) === n || norm(x.s.water.shortname) === n));
+      if (gleich.length) return mitTemp({ station: gleich[0].s, km: gleich[0].km, passend: true }, gleich);
     }
     const nah = mit.find(x => x.km <= 12);
-    return nah ? { station: nah.s, km: nah.km, passend: false } : null;
+    if (!nah) return null;
+    const gleichesWasser = mit.filter(x => x.s.water && nah.s.water && x.s.water.shortname === nah.s.water.shortname);
+    return mitTemp({ station: nah.s, km: nah.km, passend: false }, gleichesWasser);
   }
 
   /** Aktuelle Werte einer Station: Wasserstand, Wassertemperatur, Abfluss – mit Alter in Stunden. */

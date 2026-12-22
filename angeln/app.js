@@ -1513,6 +1513,11 @@
         if (!a) return null;
         const s = a.station;
         const werte = PEGEL.werte(s);
+        let tempQuelle = null;
+        if (!werte.temp && a.tempStation) {
+          const wt = PEGEL.werte(a.tempStation).temp;
+          if (wt) { werte.temp = wt; tempQuelle = { name: a.tempStation.longname || a.tempStation.shortname || '', km: Math.round(a.tempKm * 10) / 10 }; }
+        }
         let trend = null, verlauf = [];
         if (werte.stand) {
           try {
@@ -1521,7 +1526,7 @@
             verlauf = stuendlich(m);
           } catch { /* dann ohne Verlauf */ }
         }
-        return { station: { name: s.longname || s.shortname || '', gewaesser: s.water ? s.water.longname || s.water.shortname : '', km: Math.round(a.km * 10) / 10, passend: a.passend }, werte, trend, verlauf };
+        return { station: { name: s.longname || s.shortname || '', gewaesser: s.water ? s.water.longname || s.water.shortname : '', km: Math.round(a.km * 10) / 10, passend: a.passend }, tempQuelle, werte, trend, verlauf };
       })
       .then(daten => {
         const alle = store.get('pegelCache', {});
@@ -1543,7 +1548,7 @@
     if (!d || !d.werte.temp || !(d.station.passend || d.station.km <= 2)) return null;
     const alter = d.werte.temp.alter + (Date.now() - c.zeit) / 3600000;
     if (alter > 24) return null;
-    return { wert: Math.round(d.werte.temp.wert * 10) / 10, station: titel(d.station.name) + (d.station.gewaesser ? ' (' + titel(d.station.gewaesser) + ')' : '') };
+    return { wert: Math.round(d.werte.temp.wert * 10) / 10, station: titel(d.tempQuelle ? d.tempQuelle.name : d.station.name) + (d.station.gewaesser ? ' (' + titel(d.station.gewaesser) + ')' : '') };
   }
 
   function pegelKurve(v) {
@@ -1581,7 +1586,7 @@
     $w.innerHTML = `<h3>💧 Wasser</h3>
       <div class="wx">
         ${w.stand ? `<div><span>Pegel</span><b>${Math.round(w.stand.wert)} cm ${t ? t.pfeil : ''}</b><small>${esc([PEGEL.zustandText(w.stand.zustand), t ? (t.aenderung > 0 ? '+' : '') + t.aenderung + ' cm in 24 h' : ''].filter(Boolean).join(' · '))}</small></div>` : ''}
-        ${w.temp ? `<div><span>Wassertemp.</span><b>${zahlDe(w.temp.wert)} °C</b><small>gemessen</small></div>` : ''}
+        ${w.temp ? `<div><span>Wassertemp.</span><b>${zahlDe(w.temp.wert)} °C</b><small>${d.tempQuelle ? 'gemessen in ' + esc(titel(d.tempQuelle.name)) + ' (' + zahlDe(d.tempQuelle.km) + ' km)' : 'gemessen'}</small></div>` : ''}
         ${w.abfluss ? `<div><span>Abfluss</span><b>${Math.round(w.abfluss.wert)} m³/s</b></div>` : ''}
       </div>
       ${d.verlauf.length > 6 ? pegelKurve(d.verlauf) : ''}
